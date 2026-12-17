@@ -1,6 +1,7 @@
 using Linguaflow.DAL;
 using LinguaFlow.BLL;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using LinguaFlowUI.Data;
@@ -14,7 +15,11 @@ namespace LinguaFlowUI
             var builder = WebApplication.CreateBuilder(args);
 
             // Add services to the container.
-            builder.Services.AddControllersWithViews();
+            builder.Services.AddControllersWithViews(options =>
+            {
+                // Every POST, PUT and DELETE action requires an antiforgery token (protection against CSRF).
+                options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+            });
             builder.Services.AddRazorPages();
 
             builder.Services.AddDbContext<LinguaFlowContext>(options =>
