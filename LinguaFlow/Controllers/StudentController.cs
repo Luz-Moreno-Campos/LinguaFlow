@@ -1,4 +1,4 @@
-﻿using LinguaFlow.BLL;
+using LinguaFlow.BLL;
 using LinguaFlow.Models;
 using LinguaFlow.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
@@ -103,8 +103,7 @@ namespace LinguaFlowUI.Controllers
             {
                 FirstName = vm.FirstName,
                 LastName = vm.LastName,
-                Email = vm.Email,
-                Password = vm.Password
+                Email = vm.Email
             };
 
             _studentService.CreateStudent(student);
@@ -127,8 +126,7 @@ namespace LinguaFlowUI.Controllers
                 Id = student.Id,
                 FirstName = student.FirstName,
                 LastName = student.LastName,
-                Email = student.Email,
-                Password = student.Password
+                Email = student.Email
             };
 
             return View(vm);

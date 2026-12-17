@@ -1,4 +1,4 @@
-﻿using LinguaFlow.BLL;
+using LinguaFlow.BLL;
 using LinguaFlow.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -138,8 +138,6 @@ namespace LinguaFlowUI.Controllers
                         return View(model);
                     }
                 }
-
-                student.Password = model.NewPassword;
             }
 
   
