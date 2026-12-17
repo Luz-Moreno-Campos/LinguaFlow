@@ -1,16 +1,15 @@
 using Linguaflow.DAL;
 using LinguaFlow.BLL;
+using LinguaFlowUI.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
-using LinguaFlowUI.Data;
 
 namespace LinguaFlowUI
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
@@ -23,23 +22,15 @@ namespace LinguaFlowUI
             builder.Services.AddRazorPages();
 
             builder.Services.AddDbContext<LinguaFlowContext>(options =>
-            options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
-
-          
-
+                options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
             builder.Services.AddDefaultIdentity<IdentityUser>(options =>
-            options.SignIn.RequireConfirmedAccount = true)
+            {
+                options.SignIn.RequireConfirmedAccount = true;
+                options.User.RequireUniqueEmail = true;
+            })
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<LinguaFlowContext>();
-
-
-
-
-            builder.Services.Configure<IdentityOptions>(options =>
-            {
-                options.User.RequireUniqueEmail = true;
-            });
 
             builder.Services.AddScoped<TutorRepository>();
             builder.Services.AddScoped<TutorService>();
@@ -64,71 +55,17 @@ namespace LinguaFlowUI
 
             builder.Services.AddScoped<AdminService>();
 
-
-
-            static async Task SeedRolesAndAdminUserAsync(IServiceProvider serviceProvider)
-            {
-                using (IServiceScope scope = serviceProvider.CreateScope())
-                {
-                    RoleManager<IdentityRole> roleManager =
-                    scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-                    UserManager<IdentityUser> userManager =
-                    scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
-                    // Define roles
-                    string[] roles = { "Admin", "Tutor", "Student" };
-                    foreach (string role in roles)
-                    {
-                        if (!await roleManager.RoleExistsAsync(role))
-                        {
-                            await roleManager.CreateAsync(new IdentityRole(role));
-                        }
-                    }
-                    // Creates an admin user
-                    IdentityUser adminUser = new IdentityUser
-                    {
-                        UserName = "admin@linguaflow.com",
-                        Email = "admin@linguaflow.com",
-                        EmailConfirmed = true
-                    };
-                    if (await userManager.FindByEmailAsync(adminUser.Email) == null)
-                    {
-                        await userManager.CreateAsync(adminUser, "AdminPassword123!");
-                        await userManager.AddToRoleAsync(adminUser, "Admin");
-                    }
-
-                    // Creates a tutor user - This user  will be implemented shortly, as I deveop the Tutor panel
-                    IdentityUser tutorUser = new IdentityUser
-                    {
-                        UserName = "tutor@linguaflow.com",
-                        Email = "tutor@linguaflow.com",
-                        EmailConfirmed = true
-                    };
-                    if (await userManager.FindByEmailAsync(tutorUser.Email) == null)
-                    {
-                        await userManager.CreateAsync(tutorUser, "TutorPassword123!");
-                        await userManager.AddToRoleAsync(tutorUser, "Tutor");
-                    }
-
-                    // Creates a student user
-                    IdentityUser studentUser = new IdentityUser
-                    {
-                        UserName = "student@linguaflow.com",
-                        Email = "student@linguaflow.com",
-                        EmailConfirmed = true
-                    };
-                    if (await userManager.FindByEmailAsync(studentUser.Email) == null)
-                    {
-                        await userManager.CreateAsync(studentUser, "StudentPassword123!");
-                        await userManager.AddToRoleAsync(studentUser, "Student");
-                    }
-                }
-            }
-
+            builder.Services.AddScoped<DatabaseInitializer>();
 
             var app = builder.Build();
 
-            SeedRolesAndAdminUserAsync(app.Services).GetAwaiter().GetResult();
-
+            // Create or migrate the database and add the roles, catalog and accounts.
+            using (var scope = app.Services.CreateScope())
+            {
+                await scope.ServiceProvider
+                    .GetRequiredService<DatabaseInitializer>()
+                    .InitializeAsync();
+            }
 
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())
@@ -152,7 +89,7 @@ namespace LinguaFlowUI
 
             app.MapRazorPages();
 
-            app.Run();
+            await app.RunAsync();
         }
     }
 }
