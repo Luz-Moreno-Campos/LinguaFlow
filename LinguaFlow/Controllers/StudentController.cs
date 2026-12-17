@@ -1,4 +1,4 @@
-using LinguaFlow.BLL;
+﻿using LinguaFlow.BLL;
 using LinguaFlow.Models;
 using LinguaFlow.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
@@ -10,10 +10,12 @@ namespace LinguaFlowUI.Controllers
     public class StudentController : Controller
     {
         private readonly StudentService _studentService;
+        private readonly LanguageService _languageService;
 
-        public StudentController(StudentService studentService)
+        public StudentController(StudentService studentService, LanguageService languageService)
         {
             _studentService = studentService;
+            _languageService = languageService;
         }
 
         [HttpGet]
@@ -25,13 +27,7 @@ namespace LinguaFlowUI.Controllers
             {
                 SearchName = searchName,
                 SearchLanguageId = searchLanguageId,
-                Languages = students
-                    .SelectMany(s => s.Enrollments
-                        .Where(e => e.Tutor != null && e.Tutor.Language != null)
-                        .Select(e => e.Tutor.Language))
-                    .Distinct()
-                    .ToList(),
-
+                Languages = _languageService.GetAll(),
                 Students = students.Select(s => new StudentListViewModel
                 {
                     Id = s.Id,
@@ -52,39 +48,12 @@ namespace LinguaFlowUI.Controllers
         [HttpGet]
         public IActionResult Details(int id)
         {
-            var student = _studentService.GetStudents(null, null)
-                                  .FirstOrDefault(s => s.Id == id);
+            var student = _studentService.GetStudentWithDetails(id);
 
             if (student == null)
                 return NotFound();
 
-            var vm = new StudentDetailViewModel
-            {
-                Id = student.Id,
-                FirstName = student.FirstName,
-                LastName = student.LastName,
-                Email = student.Email,
-
-               
-                Languages = student.Enrollments
-                    .Where(e => e.Tutor != null && e.Tutor.Language != null)
-                    .GroupBy(e => e.Tutor.Language.Name)
-                    .Select(g => new StudentLanguageInfo
-                    {
-                        LanguageName = g.Key,
-
-                        Courses = g.Select(e => e.Course.Title)
-                                   .Distinct()
-                                   .ToList(),
-
-                        Tutors = g.Select(e => $"{e.Tutor.FirstName} {e.Tutor.LastName}")
-                                  .Distinct()
-                                  .ToList()
-                    })
-                    .ToList()
-            };
-
-            return View(vm);
+            return View(BuildDetailViewModel(student));
         }
 
         [HttpGet]
@@ -106,17 +75,25 @@ namespace LinguaFlowUI.Controllers
                 Email = vm.Email
             };
 
-            _studentService.CreateStudent(student);
+            try
+            {
+                _studentService.CreateStudent(student);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ModelState.AddModelError(nameof(vm.Email), ex.Message);
+                return View(vm);
+            }
 
             TempData["SuccessMessage"] = "Student created successfully.";
+
             return RedirectToAction("Index");
         }
 
         [HttpGet]
         public IActionResult Edit(int id)
         {
-            var student = _studentService.GetStudents(null, null)
-                                  .FirstOrDefault(s => s.Id == id);
+            var student = _studentService.GetStudentById(id);
 
             if (student == null)
                 return NotFound();
@@ -135,66 +112,78 @@ namespace LinguaFlowUI.Controllers
         [HttpPost]
         public IActionResult Edit(StudentEditViewModel vm)
         {
-            if (!ModelState.IsValid)
-                return View(vm);
-
             var student = _studentService.GetStudentById(vm.Id);
 
             if (student == null)
                 return NotFound();
 
+            // The email links the student to their login account, so it cannot be changed here.
+            vm.Email = student.Email;
+            ModelState.Remove(nameof(vm.Email));
+
+            if (!ModelState.IsValid)
+                return View(vm);
+
             student.FirstName = vm.FirstName;
             student.LastName = vm.LastName;
-            student.Email = vm.Email;
 
             _studentService.UpdateStudent(student);
 
             TempData["SuccessMessage"] = "Student updated successfully.";
+
             return RedirectToAction("Index");
         }
 
         [HttpGet]
         public IActionResult Delete(int id)
         {
-            var student = _studentService.GetStudents(null, null)
-                                  .FirstOrDefault(s => s.Id == id);
+            var student = _studentService.GetStudentWithDetails(id);
 
             if (student == null)
                 return NotFound();
 
-            var vm = new StudentDetailViewModel
+            return View(BuildDetailViewModel(student));
+        }
+
+        [HttpPost]
+        public IActionResult DeleteConfirmed(int id)
+        {
+            try
+            {
+                _studentService.DeleteStudent(id);
+                TempData["SuccessMessage"] = "Student deleted successfully.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["ErrorMessage"] = ex.Message;
+            }
+
+            return RedirectToAction("Index");
+        }
+
+        private static StudentDetailViewModel BuildDetailViewModel(Student student)
+        {
+            return new StudentDetailViewModel
             {
                 Id = student.Id,
                 FirstName = student.FirstName,
                 LastName = student.LastName,
                 Email = student.Email,
-
-               
                 Languages = student.Enrollments
                     .Where(e => e.Tutor != null && e.Tutor.Language != null)
                     .GroupBy(e => e.Tutor.Language.Name)
                     .Select(g => new StudentLanguageInfo
                     {
                         LanguageName = g.Key,
-                        Courses = g.Select(e => e.Course.Title).Distinct().ToList(),
+                        Courses = g.Select(e => e.Course.Title)
+                                   .Distinct()
+                                   .ToList(),
                         Tutors = g.Select(e => $"{e.Tutor.FirstName} {e.Tutor.LastName}")
                                   .Distinct()
                                   .ToList()
                     })
                     .ToList()
             };
-
-            return View(vm);
-        }
-
-        [HttpPost]
-        public IActionResult DeleteConfirmed(int id)
-        {
-            _studentService.DeleteStudent(id);
-
-            TempData["SuccessMessage"] = "Student deleted successfully.";
-
-            return RedirectToAction("Index");
         }
     }
 }

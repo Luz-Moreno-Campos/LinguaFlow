@@ -1,4 +1,4 @@
-﻿using Linguaflow.DAL;
+using Linguaflow.DAL;
 using LinguaFlow.Models;
 using System;
 using System.Collections.Generic;
@@ -38,20 +38,39 @@ namespace LinguaFlow.BLL
         }
 
 
+        public Student? GetStudentWithDetails(int id)
+        {
+            return _studentRepo.GetByIdWithDetails(id);
+        }
+
         public void CreateStudent(Student student)
         {
+            if (_studentRepo.EmailExists(student.Email))
+            {
+                throw new InvalidOperationException($"A student with email {student.Email} already exists.");
+            }
+
             _studentRepo.Add(student);
         }
 
-        
         public void UpdateStudent(Student student)
         {
+            if (_studentRepo.EmailExists(student.Email, student.Id))
+            {
+                throw new InvalidOperationException($"A student with email {student.Email} already exists.");
+            }
+
             _studentRepo.Update(student);
         }
 
-        
         public void DeleteStudent(int id)
         {
+            if (_studentRepo.HasEnrollments(id))
+            {
+                throw new InvalidOperationException(
+                    "This student cannot be deleted because they have enrollments.");
+            }
+
             _studentRepo.Delete(id);
         }
     }

@@ -1,4 +1,4 @@
-﻿using LinguaFlow.Models;
+using LinguaFlow.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace Linguaflow.DAL
@@ -24,6 +24,29 @@ namespace Linguaflow.DAL
                            .FirstOrDefault(s => s.Id == id);
         }
 
+        /// <summary>A student with the enrollments, courses, tutors and languages needed by the detail pages.</summary>
+        public Student? GetByIdWithDetails(int id)
+        {
+            return _context.Students
+                .Include(s => s.Enrollments)
+                    .ThenInclude(e => e.Course)
+                .Include(s => s.Enrollments)
+                    .ThenInclude(e => e.Tutor)
+                        .ThenInclude(t => t.Language)
+                .FirstOrDefault(s => s.Id == id);
+        }
+
+        public bool HasEnrollments(int id)
+        {
+            return _context.Enrollments.Any(e => e.StudentId == id);
+        }
+
+        public bool EmailExists(string email, int? excludeStudentId = null)
+        {
+            return _context.Students
+                .Any(s => s.Email == email && s.Id != excludeStudentId);
+        }
+
         public Student GetByEmail(string email)
         {
             return _context.Students.FirstOrDefault(s => s.Email == email);
@@ -34,13 +57,14 @@ namespace Linguaflow.DAL
         public List<Student> GetAll(string searchName, int? languageId)
         {
 
-            // this loads students,  enrollments, courses,tutors and  language so we can filter by language, since language is reached through the tutor.
-
+            // Loads each student's enrollments with the course and the tutor (and the tutor's language),
+            // because the language of a student comes from the tutors they study with.
             var query = _context.Students
                 .Include(s => s.Enrollments)
                     .ThenInclude(e => e.Course)
-                        .ThenInclude(c => c.Tutors)
-                            .ThenInclude(t => t.Language)
+                .Include(s => s.Enrollments)
+                    .ThenInclude(e => e.Tutor)
+                        .ThenInclude(t => t.Language)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(searchName))
@@ -53,12 +77,10 @@ namespace Linguaflow.DAL
             if (languageId.HasValue)
             {
                 query = query.Where(s =>
-                    s.Enrollments.Any(e =>
-                        e.Course.Tutors.Any(t => t.LanguageId == languageId.Value)
-                    ));
+                    s.Enrollments.Any(e => e.Tutor.LanguageId == languageId.Value));
             }
 
-            return query.ToList();
+            return query.OrderBy(s => s.Id).ToList();
         }
 
         

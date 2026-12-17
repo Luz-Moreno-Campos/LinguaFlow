@@ -183,6 +183,9 @@ namespace Linguaflow.DAL.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Email")
+                        .IsUnique();
+
                     b.ToTable("Students");
                 });
 

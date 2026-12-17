@@ -102,6 +102,11 @@ namespace Linguaflow.DAL
                 .IsRequired()
                 .HasMaxLength(100);
 
+            // The email links a student profile to the login account, so it must be unique.
+            modelBuilder.Entity<Student>()
+                .HasIndex(s => s.Email)
+                .IsUnique();
+
 
             // Enrollment
 
