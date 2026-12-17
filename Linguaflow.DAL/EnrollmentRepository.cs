@@ -1,4 +1,4 @@
-﻿using LinguaFlow.Models;
+using LinguaFlow.Models;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -28,7 +28,8 @@ namespace Linguaflow.DAL
             return _context.Enrollments
                 .Include(e => e.Student)
                 .Include(e => e.Course)
-                 .Include(e => e.Tutor)
+                .Include(e => e.Tutor)
+                .OrderBy(e => e.Id)
                 .ToList();
         }
 
@@ -62,15 +63,19 @@ namespace Linguaflow.DAL
         }
 
 
-        public void UpdateStatus(int id, string status)
+        public bool UpdateStatus(int id, string status)
         {
             var enrollment = _context.Enrollments.Find(id);
 
-            if (enrollment != null)
+            if (enrollment == null)
             {
-                enrollment.Status = status;
-                _context.SaveChanges();
+                return false;
             }
+
+            enrollment.Status = status;
+            _context.SaveChanges();
+
+            return true;
         }
 
         public bool Exists(int studentId, int courseId, int tutorId)

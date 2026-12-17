@@ -30,7 +30,6 @@ namespace LinguaFlowUI.Controllers
         {
             IEnumerable<Enrollment> enrollments;
 
-           
             if (!string.IsNullOrWhiteSpace(student))
             {
                 enrollments = _enrollmentService.SearchByStudent(student);
@@ -44,7 +43,6 @@ namespace LinguaFlowUI.Controllers
                 enrollments = _enrollmentService.GetAll();
             }
 
-            
             if (course.HasValue && course.Value > 0)
             {
                 enrollments = enrollments.Where(e => e.CourseId == course.Value);
@@ -78,61 +76,43 @@ namespace LinguaFlowUI.Controllers
             return View(vm);
         }
 
-
         [Authorize(Roles = "Student")]
         [HttpPost]
         public IActionResult Enroll(int tutorId, int courseId)
         {
+            var tutor = _tutorService.GetById(tutorId);
+
+            if (tutor == null)
+                return NotFound();
+
+            // Errors are shown on the page where the student chose the tutor.
+            var tutorsPage = RedirectToAction("ByLanguage", "Tutor", new { id = tutor.LanguageId });
+
             if (courseId <= 0)
             {
                 TempData["CourseError"] = "Please select a course before enrolling with a tutor.";
-                var referer = Request.Headers.Referer.ToString();
-                return !string.IsNullOrEmpty(referer) ? Redirect(referer) : RedirectToAction("Index", "Home");
+                return tutorsPage;
             }
 
-            var userEmail = User.Identity?.Name;
-            var student = _studentService.GetByEmail(userEmail);
+            var student = _studentService.GetByEmail(User.Identity?.Name ?? string.Empty);
 
             if (student == null)
                 return Unauthorized();
 
-            if (_enrollmentService.IsEnrolled(student.Id, courseId, tutorId))
+            var result = _enrollmentService.Enroll(student.Id, courseId, tutorId);
+
+            switch (result.Error)
             {
-                TempData["EnrolmentError"] = "You are already enrolled in this course.";
-                var referer = Request.Headers.Referer.ToString();
-                return !string.IsNullOrEmpty(referer) ? Redirect(referer) : RedirectToAction("Index", "Home");
+                case EnrollmentError.None:
+                    return RedirectToAction("Success", new { tutorId, courseId });
+
+                case EnrollmentError.AlreadyEnrolled:
+                    TempData["EnrolmentError"] = "You are already enrolled in this course.";
+                    return tutorsPage;
+
+                default:
+                    return NotFound();
             }
-
-            var course = _courseService.GetById(courseId);
-
-            var enrollment = new Enrollment
-            {
-                StudentId = student.Id,
-                TutorId = tutorId,
-                CourseId = courseId,
-                EnrollmentDate = DateTime.Now,
-                Status = "PendingConfirmation",
-
-                Payment = new Payment
-                {
-                    Amount = course.Price,
-                    Status = "Pending",
-                    Method = "Pending",
-                    CreatedAt = DateTime.UtcNow
-                },
-
-                TutorFee = new TutorFee
-                {
-                    TutorId = tutorId,
-                    FeeAmount = course.Price * 0.70m,
-                    Status = "Pending",
-                    CreatedAt = DateTime.UtcNow
-                }
-            };
-
-            _enrollmentService.CreateEnrollment(enrollment);
-
-            return RedirectToAction("Success", new { tutorId, courseId });
         }
 
         [Authorize(Roles = "Student")]
@@ -142,6 +122,9 @@ namespace LinguaFlowUI.Controllers
             var tutor = _tutorService.GetById(tutorId);
             var course = _courseService.GetById(courseId);
 
+            if (tutor == null || course == null)
+                return NotFound();
+
             var vm = new EnrollmentSuccessViewModel
             {
                 Tutor = tutor,
@@ -150,8 +133,6 @@ namespace LinguaFlowUI.Controllers
 
             return View(vm);
         }
-
-
 
         [Authorize(Roles = "Admin")]
         public IActionResult Details(int id)
@@ -176,14 +157,19 @@ namespace LinguaFlowUI.Controllers
             return View(vm);
         }
 
-      
         [Authorize(Roles = "Admin")]
         [HttpPost]
         public IActionResult UpdateStatus(int id, string status)
         {
-            _enrollmentService.UpdateStatus(id, status);
+            if (_enrollmentService.UpdateStatus(id, status))
+            {
+                TempData["SuccessMessage"] = "Status updated successfully.";
+            }
+            else
+            {
+                TempData["ErrorMessage"] = "The status could not be updated.";
+            }
 
-            TempData["SuccessMessage"] = "Status updated successfully.";
             return RedirectToAction("Index");
         }
     }
