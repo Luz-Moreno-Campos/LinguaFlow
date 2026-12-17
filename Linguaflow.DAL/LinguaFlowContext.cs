@@ -1,4 +1,4 @@
-﻿using LinguaFlow.Models;
+using LinguaFlow.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -105,10 +105,12 @@ namespace Linguaflow.DAL
 
             // Enrollment
 
-            // this index with unique constraint prevents students from enrolling in the same course twice
+            // A student cannot have two active enrollments with the same course and tutor.
+            // Cancelled enrollments are kept as history, so the student can enroll again later.
             modelBuilder.Entity<Enrollment>()
-               .HasIndex(e => new { e.StudentId, e.CourseId,e.TutorId })
-               .IsUnique();
+               .HasIndex(e => new { e.StudentId, e.CourseId, e.TutorId })
+               .IsUnique()
+               .HasFilter("[Status] <> 'Cancelled'");
 
             modelBuilder.Entity<Enrollment>()
 

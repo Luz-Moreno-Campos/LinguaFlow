@@ -95,7 +95,8 @@ namespace Linguaflow.DAL.Migrations
                     b.HasIndex("TutorId");
 
                     b.HasIndex("StudentId", "CourseId", "TutorId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[Status] <> 'Cancelled'");
 
                     b.ToTable("Enrollments");
                 });
