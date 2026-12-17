@@ -17,6 +17,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
+using LinguaFlow.BLL;
+using LinguaFlow.Models;
 using LinguaFlowUI.Data;
 
 namespace LinguaFlowUI.Areas.Identity.Pages.Account;
@@ -29,13 +31,15 @@ public class RegisterModel : PageModel
     private readonly IUserEmailStore<IdentityUser> _emailStore;
     private readonly ILogger<RegisterModel> _logger;
     private readonly IEmailSender _emailSender;
+    private readonly StudentService _studentService;
 
     public RegisterModel(
         UserManager<IdentityUser> userManager,
         IUserStore<IdentityUser> userStore,
         SignInManager<IdentityUser> signInManager,
         ILogger<RegisterModel> logger,
-        IEmailSender emailSender)
+        IEmailSender emailSender,
+        StudentService studentService)
     {
         _userManager = userManager;
         _userStore = userStore;
@@ -43,6 +47,7 @@ public class RegisterModel : PageModel
         _signInManager = signInManager;
         _logger = logger;
         _emailSender = emailSender;
+        _studentService = studentService;
     }
 
     /// <summary>
@@ -70,6 +75,24 @@ public class RegisterModel : PageModel
     /// </summary>
     public class InputModel
     {
+        /// <summary>
+        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
+        ///     directly from your code. This API may change or be removed in future releases.
+        /// </summary>
+        [Required]
+        [StringLength(50)]
+        [Display(Name = "First name")]
+        public string FirstName { get; set; } = default!;
+
+        /// <summary>
+        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
+        ///     directly from your code. This API may change or be removed in future releases.
+        /// </summary>
+        [Required]
+        [StringLength(50)]
+        [Display(Name = "Last name")]
+        public string LastName { get; set; } = default!;
+
         /// <summary>
         ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
         ///     directly from your code. This API may change or be removed in future releases.
@@ -121,6 +144,20 @@ public class RegisterModel : PageModel
             if (result.Succeeded)
             {
                 _logger.LogInformation("User created a new account with password.");
+
+                // Everyone who registers is a student: give them the role and a student profile
+                // (or link them to the profile an admin already created for the same email).
+                await _userManager.AddToRoleAsync(user, DatabaseInitializer.StudentRole);
+
+                if (_studentService.GetByEmail(Input.Email) == null)
+                {
+                    _studentService.CreateStudent(new Student
+                    {
+                        FirstName = Input.FirstName,
+                        LastName = Input.LastName,
+                        Email = Input.Email
+                    });
+                }
 
                 var userId = await _userManager.GetUserIdAsync(user);
                 var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
