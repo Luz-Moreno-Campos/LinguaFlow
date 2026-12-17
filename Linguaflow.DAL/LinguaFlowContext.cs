@@ -196,7 +196,7 @@ namespace Linguaflow.DAL
             // TUTOR - ENROLLMENT (1:N)
             modelBuilder.Entity<Enrollment>()
                 .HasOne(e => e.Tutor)
-                .WithMany(t => t.Enrollments) // (Asegúrate de que la clase Tutor tenga public List<Enrollment> Enrollments { get; set; })
+                .WithMany(t => t.Enrollments)
                 .HasForeignKey(e => e.TutorId)
                 .OnDelete(DeleteBehavior.Restrict);
             // COURSE - ENROLLMENT (1:N)
