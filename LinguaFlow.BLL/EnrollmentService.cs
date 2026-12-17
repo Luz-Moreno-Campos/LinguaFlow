@@ -130,6 +130,11 @@ namespace LinguaFlow.BLL
         /// <summary>Sets any valid status (used by the admin). Returns false if the status is invalid or the enrollment does not exist.</summary>
         public bool UpdateStatus(int id, string status)
         {
+            if (!EnrollmentStatus.IsValid(status))
+            {
+                return false;
+            }
+
             return _enrollmentRepo.UpdateStatus(id, status);
         }
 
