@@ -11,6 +11,7 @@ namespace LinguaFlowUI.Controllers
         private readonly TutorService _tutorService;
         private readonly LanguageService _languageService;
         private readonly CourseService _courseService;
+
         public TutorController(TutorService tutorService, LanguageService languageService, CourseService courseService)
         {
             _tutorService = tutorService;
@@ -18,7 +19,6 @@ namespace LinguaFlowUI.Controllers
             _courseService = courseService;
         }
 
-       
         [Authorize(Roles = "Admin")]
         [HttpGet]
         public IActionResult Index(string searchName, int? searchLanguageId)
@@ -29,10 +29,7 @@ namespace LinguaFlowUI.Controllers
             {
                 SearchName = searchName,
                 SearchLanguageId = searchLanguageId,
-                Languages = tutors
-                    .Select(t => t.Language)
-                    .Distinct()
-                    .ToList(),
+                Languages = _languageService.GetAll(),
                 Tutors = tutors.Select(t => new TutorListViewModel
                 {
                     Id = t.Id,
@@ -46,36 +43,27 @@ namespace LinguaFlowUI.Controllers
             return View(vm);
         }
 
-       
         [Authorize(Roles = "Admin")]
         [HttpGet]
         public IActionResult Details(int id)
         {
-            var tutor = _tutorService.GetTutors(null, null)
-                                .FirstOrDefault(t => t.Id == id);
+            var tutor = _tutorService.GetById(id);
 
             if (tutor == null)
                 return NotFound();
 
-            var vm = new TutorDetailViewModel
-            {
-                Id = tutor.Id,
-                FirstName = tutor.FirstName,
-                LastName = tutor.LastName,
-                Bio = tutor.Bio,
-                LanguageName = tutor.Language?.Name,
-                Availability = tutor.Availability
-            };
-
-            return View(vm);
+            return View(BuildDetailViewModel(tutor));
         }
-
 
         [AllowAnonymous]
         [HttpGet]
         public IActionResult ByLanguage(int id)
         {
             var language = _languageService.GetById(id);
+
+            if (language == null)
+                return NotFound();
+
             var courses = _courseService.GetAll();
             var tutors = _tutorService.GetTutorsByLanguage(id);
 
@@ -89,33 +77,25 @@ namespace LinguaFlowUI.Controllers
             return View("ExploreByLanguage", vm);
         }
 
-
         [Authorize(Roles = "Admin")]
         [HttpGet]
         public IActionResult Create()
         {
             var vm = new TutorCreateViewModel
             {
-                Languages = _tutorService.GetTutors(null, null)
-                                    .Select(t => t.Language)
-                                    .Distinct()
-                                    .ToList()
+                Languages = _languageService.GetAll()
             };
 
             return View(vm);
         }
 
-        
         [Authorize(Roles = "Admin")]
         [HttpPost]
         public IActionResult Create(TutorCreateViewModel vm)
         {
             if (!ModelState.IsValid)
             {
-                vm.Languages = _tutorService.GetTutors(null, null)
-                                       .Select(t => t.Language)
-                                       .Distinct()
-                                       .ToList();
+                vm.Languages = _languageService.GetAll();
                 return View(vm);
             }
 
@@ -131,16 +111,15 @@ namespace LinguaFlowUI.Controllers
             _tutorService.CreateTutor(tutor);
 
             TempData["SuccessMessage"] = "Tutor created successfully.";
+
             return RedirectToAction("Index");
         }
 
-        
         [Authorize(Roles = "Admin")]
         [HttpGet]
         public IActionResult Edit(int id)
         {
-            var tutor = _tutorService.GetTutors(null, null)
-                                .FirstOrDefault(t => t.Id == id);
+            var tutor = _tutorService.GetById(id);
 
             if (tutor == null)
                 return NotFound();
@@ -153,26 +132,19 @@ namespace LinguaFlowUI.Controllers
                 Bio = tutor.Bio,
                 LanguageId = tutor.LanguageId,
                 Availability = tutor.Availability,
-                Languages = _tutorService.GetTutors(null, null)
-                                    .Select(t => t.Language)
-                                    .Distinct()
-                                    .ToList()
+                Languages = _languageService.GetAll()
             };
 
             return View(vm);
         }
 
-        
         [Authorize(Roles = "Admin")]
         [HttpPost]
         public IActionResult Edit(TutorEditViewModel vm)
         {
             if (!ModelState.IsValid)
             {
-                vm.Languages = _tutorService.GetTutors(null, null)
-                                       .Select(t => t.Language)
-                                       .Distinct()
-                                       .ToList();
+                vm.Languages = _languageService.GetAll();
                 return View(vm);
             }
 
@@ -189,21 +161,42 @@ namespace LinguaFlowUI.Controllers
             _tutorService.UpdateTutor(tutor);
 
             TempData["SuccessMessage"] = "Tutor updated successfully.";
+
             return RedirectToAction("Index");
         }
 
-        
         [Authorize(Roles = "Admin")]
         [HttpGet]
         public IActionResult Delete(int id)
         {
-            var tutor = _tutorService.GetTutors(null, null)
-                                .FirstOrDefault(t => t.Id == id);
+            var tutor = _tutorService.GetById(id);
 
             if (tutor == null)
                 return NotFound();
 
-            var vm = new TutorDetailViewModel
+            return View(BuildDetailViewModel(tutor));
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpPost]
+        public IActionResult DeleteConfirmed(int id)
+        {
+            try
+            {
+                _tutorService.DeleteTutor(id);
+                TempData["SuccessMessage"] = "Tutor deleted successfully.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["ErrorMessage"] = ex.Message;
+            }
+
+            return RedirectToAction("Index");
+        }
+
+        private static TutorDetailViewModel BuildDetailViewModel(Tutor tutor)
+        {
+            return new TutorDetailViewModel
             {
                 Id = tutor.Id,
                 FirstName = tutor.FirstName,
@@ -212,19 +205,6 @@ namespace LinguaFlowUI.Controllers
                 LanguageName = tutor.Language?.Name,
                 Availability = tutor.Availability
             };
-
-            return View(vm);
-        }
-
-        
-        [Authorize(Roles = "Admin")]
-        [HttpPost]
-        public IActionResult DeleteConfirmed(int id)
-        {
-            _tutorService.DeleteTutor(id);
-
-            TempData["SuccessMessage"] = "Tutor deleted successfully.";
-            return RedirectToAction("Index");
         }
     }
 }

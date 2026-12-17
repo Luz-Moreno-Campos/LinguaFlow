@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -53,6 +53,12 @@ namespace LinguaFlow.BLL
     
         public void DeleteTutor(int id)
         {
+            if (_tutorRepo.HasEnrollments(id))
+            {
+                throw new InvalidOperationException(
+                    "This tutor cannot be deleted because they have enrollments.");
+            }
+
             _tutorRepo.Delete(id);
         }
     }

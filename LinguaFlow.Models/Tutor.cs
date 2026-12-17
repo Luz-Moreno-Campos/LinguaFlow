@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -33,7 +33,7 @@ namespace LinguaFlow.Models
 
 
         //One-to-many: a tutor can have many enrollments, each enrollment belongs to one tutor
-        public List<Enrollment> Enrollments { get; set; }
+        public List<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
 
     }
 
