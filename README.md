@@ -11,14 +11,14 @@ The application is engineered using an **N-Tier Architecture** to maintain clean
 
 The solution is divided into four main projects:
 
-* **`LinguaFlow.DAL` (Data Access Layer):** 
+* **`Linguaflow.DAL` (Data Access Layer):** 
   * Implements Entity Framework Core with a **Code-First** approach and custom configurations via **Fluent API**.
   * Manages database contexts (`DbContext`), migrations, repositories, and direct database persistence with SQL Server.
 * **`LinguaFlow.BLL` (Business Logic Layer):** 
   * Contains core domain logic, service layers, authorization workflows, business validation rules, and enrollment operations.
 * **`LinguaFlow.Models`:** 
   * Contains domain entities, ViewModels, DTOs, and Data Annotations for validation across layers.
-* **`LinguaFlow.MVC` (Presentation Layer):** 
+* **`LinguaFlow` (Presentation Layer, ASP.NET Core MVC):** 
   * ASP.NET Core MVC web project handling HTTP requests, UI controllers, Razor views, Razor layouts, and client-side scripts.
 
 ---
@@ -28,6 +28,7 @@ The solution is divided into four main projects:
 ### 👤 Anonymous Users
 * **Landing Page & Explore Tutors:** Browse available tutors by language, language courses, and availability schedules.
 * **Authentication Prompt:** Viewing tutors and courses is open to all visitors, but enrolling requires logging in or registering.
+* **Registration:** Anyone can register with their name, email and password. New accounts get the `Student` role and a student profile (or are linked to the profile an admin already created with the same email).
 
 ### 🎓 Student Role
 * **Course Enrollment:** Select a desired language, choose a course,  view available tutors along with their profiles and availability, and request enrollment with a single click.
@@ -48,7 +49,7 @@ The solution is divided into four main projects:
 * **Framework:** .NET 8
 * **Architecture:** N-Tier (DAL, BLL, Models, MVC)
 * **Database & ORM:** SQL Server, Entity Framework Core 8 (Code-First using Fluent API)
-* **Identity & Security:** ASP.NET Core Identity (Role-based Authorization: `Admin`, `Student`)
+* **Identity & Security:** ASP.NET Core Identity (Role-based Authorization: `Admin`, `Tutor`, `Student`)
 * **Frontend & UI:** Razor Views, HTML5, CSS3, Bootstrap 5
 * **Client-Side Validation:** 
   * **jQuery & jQuery Validation:** Handles client-side form validation rules.
@@ -69,12 +70,60 @@ The domain model consists of **7 core entities** managed via EF Core Code-First 
 
 * **`Student` & `Tutor`:** Profiles linked to Identity security principals. Tutors teach a specific `Language` and provide 1-on-1 instruction. *(Note: Full Identity account features for Tutors are scheduled for a future release).*
 * **`Language`:** Defines the language taught by a tutor.
-* **`Course`:** Catalog of specialized study programs (e.g., Business, Academic, Travel, Specific Purposes). Courses are taught 1-on-1; students can take multiple courses with the same or different tutors, but cannot duplicate the same course-tutor combination.
+* **`Course`:** Catalog of specialized study programs (e.g., Business, Academic, Travel, Specific Purposes). Courses are taught 1-on-1; students can take multiple courses with the same or different tutors, but cannot have two active enrollments with the same course-tutor combination. A cancelled enrollment is kept as history and the student can enroll again.
 * **`Enrollment`:** Central join entity connecting `Student`, `Tutor`, and `Course`. Tracks registration state (`PendingConfirmation`, `Confirmed`, `Cancelled`).
 * **`Payment`:** Auto-generated upon enrollment to manage student transaction details and payment statuses.
 * **`TutorFee`:** Auto-generated upon enrollment to track compensation records for tutors.
 
 *(Note: Admin is implemented strictly as a role with dedicated Controllers, Services, and Views, rather than a standalone domain entity).*
+
+---
+
+## ▶️ Running the Project
+
+**Requirements:** the .NET 8 SDK and SQL Server (SQL Server Express or LocalDB is fine).
+
+1. Clone the repository.
+2. Set the `DefaultConnection` connection string in `LinguaFlow/appsettings.json` (or in user secrets or an environment variable) to point to your SQL Server.
+3. Run the web project:
+
+```bash
+dotnet run --project LinguaFlow
+```
+
+On startup the application applies the EF Core migrations (this creates the database if it does not exist) and adds:
+
+* the three roles (`Admin`, `Tutor`, `Student`),
+* the languages (English, Spanish, French, German, Italian) and four sample courses, only if those tables are empty.
+
+### Demo accounts (Development only)
+
+When `ASPNETCORE_ENVIRONMENT` is `Development` (the default with `dotnet run` from Visual Studio or `launchSettings.json`) the app also creates demo accounts and two sample French tutors:
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@linguaflow.com` | `AdminPassword123!` |
+| Tutor | `tutor@linguaflow.com` | `TutorPassword123!` |
+| Student | `student@linguaflow.com` | `StudentPassword123!` |
+
+In any other environment **no account is created from the code**. To create the first admin, set `Seed__AdminEmail` and `Seed__AdminPassword` (environment variables or configuration) before the first start.
+
+*(New accounts must confirm their email. There is no email sender yet, so in Development the confirmation link is shown on the page after registering. Email delivery is on the roadmap.)*
+
+---
+
+## 🧪 Tests
+
+```bash
+dotnet test
+```
+
+The tests run the real repositories, services and the whole web application against an in-memory SQLite database, so unique indexes and foreign keys are enforced. They cover:
+
+* **Enrollment rules:** creating the pending payment and tutor fee, duplicate and unknown course/tutor, enrolling again after cancelling, students answering only their own enrollments, valid statuses only.
+* **Student and tutor services:** unique emails, deleting records that have enrollments, filtering by name and language.
+* **Startup data:** roles, catalog and demo accounts in Development, and no accounts from the code in Production.
+* **The running application:** registration (role and student profile), login, admin pages closed to students, antiforgery protection on forms, the full enroll → confirm flow, and the admin pages.
 
 ---
 
