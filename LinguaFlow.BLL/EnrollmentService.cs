@@ -9,6 +9,8 @@ namespace LinguaFlow.BLL
         /// <summary>Share of the course price that goes to the tutor.</summary>
         public const decimal TutorFeeRate = 0.70m;
 
+        private const string LegacyPendingStatus = "Pending Confirmation";
+
         private readonly EnrollmentRepository _enrollmentRepo;
         private readonly CourseRepository _courseRepo;
         private readonly TutorRepository _tutorRepo;
@@ -99,7 +101,33 @@ namespace LinguaFlow.BLL
             return EnrollResult.Success(enrollment);
         }
 
-        /// <summary>Sets a status (used by the admin). Returns false if the status is invalid or the enrollment does not exist.</summary>
+        /// <summary>
+        /// A student confirms or cancels one of their own enrollments that is waiting for an answer.
+        /// </summary>
+        public RespondOutcome RespondToEnrollment(int studentId, int enrollmentId, bool accept)
+        {
+            var enrollment = _enrollmentRepo.GetById(enrollmentId);
+
+            // An enrollment of another student looks the same as one that does not exist.
+            if (enrollment == null || enrollment.StudentId != studentId)
+            {
+                return RespondOutcome.NotFound;
+            }
+
+            if (enrollment.Status != EnrollmentStatus.PendingConfirmation
+                && enrollment.Status != LegacyPendingStatus)
+            {
+                return RespondOutcome.NotPending;
+            }
+
+            _enrollmentRepo.UpdateStatus(
+                enrollmentId,
+                accept ? EnrollmentStatus.Confirmed : EnrollmentStatus.Cancelled);
+
+            return RespondOutcome.Updated;
+        }
+
+        /// <summary>Sets any valid status (used by the admin). Returns false if the status is invalid or the enrollment does not exist.</summary>
         public bool UpdateStatus(int id, string status)
         {
             return _enrollmentRepo.UpdateStatus(id, status);

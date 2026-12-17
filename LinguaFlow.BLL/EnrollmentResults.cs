@@ -28,4 +28,15 @@ namespace LinguaFlow.BLL
             return new EnrollResult { Error = error };
         }
     }
+
+    public enum RespondOutcome
+    {
+        Updated,
+
+        /// <summary>The enrollment does not exist or belongs to another student.</summary>
+        NotFound,
+
+        /// <summary>The enrollment is no longer waiting for the student's answer.</summary>
+        NotPending
+    }
 }
