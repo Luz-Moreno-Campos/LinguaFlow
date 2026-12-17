@@ -1,0 +1,214 @@
+using Linguaflow.DAL;
+using LinguaFlow.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace LinguaFlowUI.Data
+{
+    /// <summary>
+    /// Prepares the database at startup: creates or migrates it, then adds the roles, the language
+    /// and course catalog, and the accounts needed to use the application.
+    /// </summary>
+    public class DatabaseInitializer
+    {
+        public const string AdminRole = "Admin";
+        public const string TutorRole = "Tutor";
+        public const string StudentRole = "Student";
+
+        private static readonly string[] Roles = { AdminRole, TutorRole, StudentRole };
+
+        private readonly LinguaFlowContext _context;
+        private readonly RoleManager<IdentityRole> _roleManager;
+        private readonly UserManager<IdentityUser> _userManager;
+        private readonly IHostEnvironment _environment;
+        private readonly IConfiguration _configuration;
+
+        public DatabaseInitializer(
+            LinguaFlowContext context,
+            RoleManager<IdentityRole> roleManager,
+            UserManager<IdentityUser> userManager,
+            IHostEnvironment environment,
+            IConfiguration configuration)
+        {
+            _context = context;
+            _roleManager = roleManager;
+            _userManager = userManager;
+            _environment = environment;
+            _configuration = configuration;
+        }
+
+        public async Task InitializeAsync()
+        {
+            await CreateDatabaseAsync();
+            await SeedRolesAsync();
+            SeedCatalog();
+
+            if (_environment.IsDevelopment())
+            {
+                await SeedDemoDataAsync();
+            }
+            else
+            {
+                await SeedConfiguredAdminAsync();
+            }
+        }
+
+        private async Task CreateDatabaseAsync()
+        {
+            if (_context.Database.IsSqlServer())
+            {
+                // Creates the database if it does not exist and applies pending migrations.
+                await _context.Database.MigrateAsync();
+            }
+            else
+            {
+                // Other providers (such as SQLite in the tests) do not use the SQL Server migrations.
+                await _context.Database.EnsureCreatedAsync();
+            }
+        }
+
+        private async Task SeedRolesAsync()
+        {
+            foreach (var role in Roles)
+            {
+                if (!await _roleManager.RoleExistsAsync(role))
+                {
+                    ThrowIfFailed(await _roleManager.CreateAsync(new IdentityRole(role)), $"role {role}");
+                }
+            }
+        }
+
+        /// <summary>The languages and courses students choose from. Added only when the tables are empty.</summary>
+        private void SeedCatalog()
+        {
+            if (!_context.Languages.Any())
+            {
+                _context.Languages.AddRange(
+                    new Language { Name = "English" },
+                    new Language { Name = "Spanish" },
+                    new Language { Name = "French" },
+                    new Language { Name = "German" },
+                    new Language { Name = "Italian" });
+            }
+
+            if (!_context.Courses.Any())
+            {
+                _context.Courses.AddRange(
+                    new Course
+                    {
+                        Title = "Business",
+                        Description = "Professional vocabulary and communication for meetings, emails and presentations.",
+                        Price = 250m
+                    },
+                    new Course
+                    {
+                        Title = "Academic",
+                        Description = "Reading, writing and speaking skills for study and exam preparation.",
+                        Price = 220m
+                    },
+                    new Course
+                    {
+                        Title = "Travel",
+                        Description = "Practical conversation for getting around and talking with people abroad.",
+                        Price = 180m
+                    },
+                    new Course
+                    {
+                        Title = "Specific Purposes",
+                        Description = "A course built around your own field, such as health, law or technology.",
+                        Price = 260m
+                    });
+            }
+
+            _context.SaveChanges();
+        }
+
+        /// <summary>Demo accounts and sample tutors, only for local development.</summary>
+        private async Task SeedDemoDataAsync()
+        {
+            await EnsureUserAsync("admin@linguaflow.com", "AdminPassword123!", AdminRole);
+            await EnsureUserAsync("tutor@linguaflow.com", "TutorPassword123!", TutorRole);
+            await EnsureUserAsync("student@linguaflow.com", "StudentPassword123!", StudentRole);
+
+            if (!_context.Students.Any(s => s.Email == "student@linguaflow.com"))
+            {
+                _context.Students.Add(new Student
+                {
+                    FirstName = "Demo",
+                    LastName = "Student",
+                    Email = "student@linguaflow.com"
+                });
+            }
+
+            if (!_context.Tutors.Any())
+            {
+                var french = _context.Languages.Single(l => l.Name == "French");
+
+                _context.Tutors.AddRange(
+                    new Tutor
+                    {
+                        FirstName = "Claire",
+                        LastName = "Dubois",
+                        Bio = "Native French tutor from Lyon, focused on pronunciation and everyday conversation.",
+                        Availability = "Monday to Saturday, 10 am to 3 pm",
+                        LanguageId = french.Id
+                    },
+                    new Tutor
+                    {
+                        FirstName = "Julien",
+                        LastName = "Moreau",
+                        Bio = "Native French tutor from Paris with a background in literature and phonetics.",
+                        Availability = "Monday and Tuesday, 1 pm to 7 pm",
+                        LanguageId = french.Id
+                    });
+            }
+
+            _context.SaveChanges();
+        }
+
+        /// <summary>
+        /// Outside development no account is created with a password that is written in the code.
+        /// An admin is created only when Seed:AdminEmail and Seed:AdminPassword are configured
+        /// (for example as environment variables Seed__AdminEmail and Seed__AdminPassword).
+        /// </summary>
+        private async Task SeedConfiguredAdminAsync()
+        {
+            var email = _configuration["Seed:AdminEmail"];
+            var password = _configuration["Seed:AdminPassword"];
+
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            {
+                return;
+            }
+
+            await EnsureUserAsync(email, password, AdminRole);
+        }
+
+        private async Task EnsureUserAsync(string email, string password, string role)
+        {
+            if (await _userManager.FindByEmailAsync(email) != null)
+            {
+                return;
+            }
+
+            var user = new IdentityUser
+            {
+                UserName = email,
+                Email = email,
+                EmailConfirmed = true
+            };
+
+            ThrowIfFailed(await _userManager.CreateAsync(user, password), $"user {email}");
+            ThrowIfFailed(await _userManager.AddToRoleAsync(user, role), $"role of user {email}");
+        }
+
+        private static void ThrowIfFailed(IdentityResult result, string what)
+        {
+            if (!result.Succeeded)
+            {
+                var errors = string.Join(", ", result.Errors.Select(e => e.Description));
+                throw new InvalidOperationException($"Could not create {what}: {errors}");
+            }
+        }
+    }
+}

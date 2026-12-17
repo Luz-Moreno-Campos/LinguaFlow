@@ -1,21 +1,28 @@
-﻿using Linguaflow.DAL;
+using Linguaflow.DAL;
 using LinguaFlow.Models;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace LinguaFlow.BLL
 {
     public class EnrollmentService
     {
-        private readonly EnrollmentRepository _enrollmentRepo;
+        /// <summary>Share of the course price that goes to the tutor.</summary>
+        public const decimal TutorFeeRate = 0.70m;
 
-        public EnrollmentService(EnrollmentRepository enrollmentRepo)
+        private const string LegacyPendingStatus = "Pending Confirmation";
+
+        private readonly EnrollmentRepository _enrollmentRepo;
+        private readonly CourseRepository _courseRepo;
+        private readonly TutorRepository _tutorRepo;
+
+        public EnrollmentService(
+            EnrollmentRepository enrollmentRepo,
+            CourseRepository courseRepo,
+            TutorRepository tutorRepo)
         {
             _enrollmentRepo = enrollmentRepo;
+            _courseRepo = courseRepo;
+            _tutorRepo = tutorRepo;
         }
 
         public List<Enrollment> GetAll()
@@ -28,28 +35,112 @@ namespace LinguaFlow.BLL
             return _enrollmentRepo.GetByStudentId(studentId);
         }
 
-
         public Enrollment GetById(int id)
         {
             return _enrollmentRepo.GetById(id);
         }
-     
 
-        public void CreateEnrollment(Enrollment enrollment)
+        /// <summary>
+        /// Enrolls a student in a course with a tutor. Creates the pending payment and the
+        /// tutor fee together with the enrollment.
+        /// </summary>
+        public EnrollResult Enroll(int studentId, int courseId, int tutorId)
         {
-            _enrollmentRepo.CreateEnrollment(enrollment);
+            var course = _courseRepo.GetById(courseId);
+
+            if (course == null)
+            {
+                return EnrollResult.Failure(EnrollmentError.CourseNotFound);
+            }
+
+            if (_tutorRepo.GetById(tutorId) == null)
+            {
+                return EnrollResult.Failure(EnrollmentError.TutorNotFound);
+            }
+
+            if (_enrollmentRepo.Exists(studentId, courseId, tutorId))
+            {
+                return EnrollResult.Failure(EnrollmentError.AlreadyEnrolled);
+            }
+
+            var now = DateTime.UtcNow;
+
+            var enrollment = new Enrollment
+            {
+                StudentId = studentId,
+                TutorId = tutorId,
+                CourseId = courseId,
+                EnrollmentDate = now,
+                Status = EnrollmentStatus.PendingConfirmation,
+                Payment = new Payment
+                {
+                    Amount = course.Price,
+                    Status = "Pending",
+                    Method = "Pending",
+                    CreatedAt = now
+                },
+                TutorFee = new TutorFee
+                {
+                    TutorId = tutorId,
+                    FeeAmount = Math.Round(course.Price * TutorFeeRate, 2),
+                    Status = "Pending",
+                    CreatedAt = now
+                }
+            };
+
+            try
+            {
+                _enrollmentRepo.CreateEnrollment(enrollment);
+            }
+            catch (DbUpdateException) when (_enrollmentRepo.Exists(studentId, courseId, tutorId))
+            {
+                // Two requests enrolled the same student at the same time; the database index stopped the second one.
+                return EnrollResult.Failure(EnrollmentError.AlreadyEnrolled);
+            }
+
+            return EnrollResult.Success(enrollment);
         }
 
-
-        public void UpdateStatus(int id, string status)
+        /// <summary>
+        /// A student confirms or cancels one of their own enrollments that is waiting for an answer.
+        /// </summary>
+        public RespondOutcome RespondToEnrollment(int studentId, int enrollmentId, bool accept)
         {
-            _enrollmentRepo.UpdateStatus(id, status);
+            var enrollment = _enrollmentRepo.GetById(enrollmentId);
+
+            // An enrollment of another student looks the same as one that does not exist.
+            if (enrollment == null || enrollment.StudentId != studentId)
+            {
+                return RespondOutcome.NotFound;
+            }
+
+            if (enrollment.Status != EnrollmentStatus.PendingConfirmation
+                && enrollment.Status != LegacyPendingStatus)
+            {
+                return RespondOutcome.NotPending;
+            }
+
+            _enrollmentRepo.UpdateStatus(
+                enrollmentId,
+                accept ? EnrollmentStatus.Confirmed : EnrollmentStatus.Cancelled);
+
+            return RespondOutcome.Updated;
+        }
+
+        /// <summary>Sets any valid status (used by the admin). Returns false if the status is invalid or the enrollment does not exist.</summary>
+        public bool UpdateStatus(int id, string status)
+        {
+            if (!EnrollmentStatus.IsValid(status))
+            {
+                return false;
+            }
+
+            return _enrollmentRepo.UpdateStatus(id, status);
         }
 
         public bool IsEnrolled(int studentId, int courseId, int tutorId)
         {
             return _enrollmentRepo.Exists(studentId, courseId, tutorId);
-               
         }
 
         public List<Enrollment> SearchByStudent(string studentSearch)

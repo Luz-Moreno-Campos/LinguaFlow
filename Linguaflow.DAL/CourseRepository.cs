@@ -1,4 +1,4 @@
-﻿using LinguaFlow.Models;
+using LinguaFlow.Models;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -21,16 +21,13 @@ namespace Linguaflow.DAL
         public List<Course> GetAll()
         {
             return _context.Courses
-                .Include(c => c.Tutors)        
-                .Include(c => c.Enrollments)   
+                .OrderBy(c => c.Id)
                 .ToList();
         }
 
         public Course GetById(int id)
         {
             return _context.Courses
-                .Include(c => c.Tutors)
-                .Include(c => c.Enrollments)
                 .FirstOrDefault(c => c.Id == id);
         }
     }

@@ -95,7 +95,8 @@ namespace Linguaflow.DAL.Migrations
                     b.HasIndex("TutorId");
 
                     b.HasIndex("StudentId", "CourseId", "TutorId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[Status] <> 'Cancelled'");
 
                     b.ToTable("Enrollments");
                 });
@@ -180,11 +181,10 @@ namespace Linguaflow.DAL.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
-                    b.Property<string>("Password")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
 
                     b.ToTable("Students");
                 });

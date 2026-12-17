@@ -28,6 +28,9 @@ namespace LinguaFlowUI.Controllers
             var email = User.Identity?.Name;
             var student = _studentService.GetByEmail(email);
 
+            if (student == null)
+                return NotFound();
+
             var enrollments = _enrollmentService.GetByStudentId(student.Id);
 
             var vm = enrollments.Select(e => new StudentCourseViewModel
@@ -43,17 +46,23 @@ namespace LinguaFlowUI.Controllers
         }
 
         [HttpPost]
-        [Authorize]
         public IActionResult ConfirmEnrollment(int enrollmentId, bool accept)
         {
-            var enrollment = _enrollmentService.GetById(enrollmentId);
+            var student = _studentService.GetByEmail(User.Identity?.Name ?? string.Empty);
 
-            if (enrollment == null)
+            if (student == null)
                 return NotFound();
 
-            string newStatus = accept ? "Confirmed" : "Cancelled";
+            // Students can only answer their own enrollments.
+            switch (_enrollmentService.RespondToEnrollment(student.Id, enrollmentId, accept))
+            {
+                case RespondOutcome.NotFound:
+                    return NotFound();
 
-            _enrollmentService.UpdateStatus(enrollmentId, newStatus);
+                case RespondOutcome.NotPending:
+                    TempData["ErrorMessage"] = "This enrollment is not waiting for your answer.";
+                    break;
+            }
 
             return RedirectToAction("MyCourses");
         }
@@ -78,7 +87,6 @@ namespace LinguaFlowUI.Controllers
             return View(vm);
         }
 
-     
         [HttpGet]
         public IActionResult EditProfile()
         {
@@ -98,8 +106,6 @@ namespace LinguaFlowUI.Controllers
 
             return View(vm);
         }
-
-      
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -121,10 +127,11 @@ namespace LinguaFlowUI.Controllers
             if (student == null)
                 return NotFound();
 
-            // Updating password
+            // Updating password (the password lives only in the Identity account)
             if (!string.IsNullOrEmpty(model.CurrentPassword) && !string.IsNullOrEmpty(model.NewPassword))
             {
                 var identityUser = await _userManager.FindByEmailAsync(email);
+
                 if (identityUser != null)
                 {
                     var result = await _userManager.ChangePasswordAsync(identityUser, model.CurrentPassword, model.NewPassword);
@@ -135,20 +142,19 @@ namespace LinguaFlowUI.Controllers
                         {
                             ModelState.AddModelError(string.Empty, error.Description);
                         }
+
                         return View(model);
                     }
                 }
-
-                student.Password = model.NewPassword;
             }
 
-  
             student.FirstName = model.FirstName;
             student.LastName = model.LastName;
 
             _studentService.UpdateStudent(student);
 
             TempData["SuccessMessage"] = "Profile updated successfully!";
+
             return RedirectToAction(nameof(MyProfile));
         }
     }

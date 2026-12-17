@@ -1,4 +1,4 @@
-﻿using LinguaFlow.Models;
+using LinguaFlow.Models;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -21,6 +21,7 @@ namespace Linguaflow.DAL
         public List<Language> GetAll()
         {
             return _context.Languages
+                .OrderBy(l => l.Id)
                 .ToList();
         }
 

@@ -1,0 +1,121 @@
+using Linguaflow.DAL;
+using LinguaFlow.BLL;
+using LinguaFlow.Models;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace LinguaFlow.Tests
+{
+    /// <summary>
+    /// A real database (SQLite in memory) created from the EF model, so unique indexes and
+    /// foreign keys behave like they do in SQL Server. The real repositories and services run on top of it.
+    /// </summary>
+    public sealed class TestDatabase : IDisposable
+    {
+        private readonly SqliteConnection _connection;
+
+        public LinguaFlowContext Context { get; }
+
+        public EnrollmentService Enrollments { get; }
+
+        public StudentService Students { get; }
+
+        public TutorService Tutors { get; }
+
+        public AdminService Admin { get; }
+
+        public Language French { get; }
+
+        public Language Spanish { get; }
+
+        public Course Business { get; }
+
+        public Course Travel { get; }
+
+        public Tutor Claire { get; }
+
+        public Tutor Julien { get; }
+
+        public Student Ana { get; }
+
+        public Student Ben { get; }
+
+        public TestDatabase()
+        {
+            _connection = new SqliteConnection("Data Source=:memory:");
+            _connection.Open();
+
+            var options = new DbContextOptionsBuilder<LinguaFlowContext>()
+                .UseSqlite(_connection)
+                .Options;
+
+            Context = new SqliteTestContext(options);
+            Context.Database.EnsureCreated();
+
+            var tutorRepository = new TutorRepository(Context);
+            var courseRepository = new CourseRepository(Context);
+            var studentRepository = new StudentRepository(Context);
+            var enrollmentRepository = new EnrollmentRepository(Context);
+
+            Enrollments = new EnrollmentService(enrollmentRepository, courseRepository, tutorRepository);
+            Students = new StudentService(studentRepository);
+            Tutors = new TutorService(tutorRepository);
+            Admin = new AdminService(
+                new PaymentService(new PaymentRepository(Context)),
+                new TutorFeeService(new TutorFeeRepository(Context)),
+                tutorRepository,
+                studentRepository,
+                enrollmentRepository);
+
+            French = new Language { Name = "French" };
+            Spanish = new Language { Name = "Spanish" };
+            Business = new Course { Title = "Business", Price = 200m };
+            Travel = new Course { Title = "Travel", Price = 100.55m };
+            Ana = new Student { FirstName = "Ana", LastName = "Lopez", Email = "ana@email.com" };
+            Ben = new Student { FirstName = "Ben", LastName = "Stone", Email = "ben@email.com" };
+            Claire = new Tutor
+            {
+                FirstName = "Claire",
+                LastName = "Dubois",
+                Availability = "Weekdays",
+                Language = French
+            };
+            Julien = new Tutor
+            {
+                FirstName = "Julien",
+                LastName = "Moreau",
+                Availability = "Evenings",
+                Language = French
+            };
+
+            Context.AddRange(French, Spanish, Business, Travel, Ana, Ben, Claire, Julien);
+            Context.SaveChanges();
+            Context.ChangeTracker.Clear();
+        }
+
+        public void Dispose()
+        {
+            Context.Dispose();
+            _connection.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// SQLite cannot sum or order decimal columns, so the tests store decimals as doubles.
+    /// The application itself (SQL Server) keeps its decimal(10,2) columns.
+    /// </summary>
+    internal sealed class SqliteTestContext : LinguaFlowContext
+    {
+        public SqliteTestContext(DbContextOptions<LinguaFlowContext> options)
+            : base(options)
+        {
+        }
+
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            base.ConfigureConventions(configurationBuilder);
+
+            configurationBuilder.Properties<decimal>().HaveConversion<double>();
+        }
+    }
+}

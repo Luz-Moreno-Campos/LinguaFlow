@@ -1,4 +1,4 @@
-﻿using LinguaFlow.Models;
+using LinguaFlow.Models;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -43,19 +43,27 @@ namespace Linguaflow.DAL
                 query = query.Where(t => t.LanguageId == languageId.Value);
             }
 
-            return query.ToList();
+            return query.OrderBy(t => t.Id).ToList();
         }
 
         public List<Tutor> GetTutorsByLanguage(int languageId)
         {
             return _context.Tutors
                 .Where(t => t.LanguageId == languageId)
+                .OrderBy(t => t.Id)
                 .ToList();
         }
 
         public Tutor GetById(int id)
         {
-            return _context.Tutors.FirstOrDefault(t => t.Id == id);
+            return _context.Tutors
+                .Include(t => t.Language)
+                .FirstOrDefault(t => t.Id == id);
+        }
+
+        public bool HasEnrollments(int id)
+        {
+            return _context.Enrollments.Any(e => e.TutorId == id);
         }
 
 
