@@ -9,6 +9,10 @@ namespace LinguaFlow.Models.ViewModels
 {
     public class TutorCreateViewModel
     {
+        [Required(ErrorMessage = "Email is required.")]
+        [EmailAddress(ErrorMessage = "Invalid email format.")]
+        [StringLength(100)]
+        public string Email { get; set; }
         [Required(ErrorMessage = "First name is required.")]
         public string FirstName { get; set; }
 

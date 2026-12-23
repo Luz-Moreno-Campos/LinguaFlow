@@ -61,6 +61,16 @@ namespace Linguaflow.DAL
                 .HasMaxLength(50);
 
             modelBuilder.Entity<Tutor>()
+                .Property(t => t.Email)
+                .HasMaxLength(100);
+
+            // The email links a tutor profile to the login account, so it must be unique when it is set.
+            modelBuilder.Entity<Tutor>()
+                .HasIndex(t => t.Email)
+                .IsUnique()
+                .HasFilter("[Email] IS NOT NULL");
+
+            modelBuilder.Entity<Tutor>()
                 .Property(t => t.Bio)
                 .HasMaxLength(500);
 

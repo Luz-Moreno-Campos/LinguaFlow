@@ -61,6 +61,18 @@ namespace Linguaflow.DAL
                 .FirstOrDefault(t => t.Id == id);
         }
 
+        public Tutor? GetByEmail(string email)
+        {
+            return _context.Tutors
+                .Include(t => t.Language)
+                .FirstOrDefault(t => t.Email == email);
+        }
+
+        public bool EmailExists(string email, int? excludeId = null)
+        {
+            return _context.Tutors.Any(t => t.Email == email && (excludeId == null || t.Id != excludeId));
+        }
+
         public bool HasEnrollments(int id)
         {
             return _context.Enrollments.Any(e => e.TutorId == id);

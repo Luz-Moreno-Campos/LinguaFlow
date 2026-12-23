@@ -11,6 +11,11 @@ namespace LinguaFlow.Models.ViewModels
     {
         public int Id { get; set; }
 
+        /// <summary>Can be set only while the tutor has no email yet. Afterwards it is read-only, because it links the login.</summary>
+        [EmailAddress(ErrorMessage = "Invalid email format.")]
+        [StringLength(100)]
+        public string? Email { get; set; }
+        public bool EmailIsLocked { get; set; }
         [Required(ErrorMessage = "First name is required.")]
         public string FirstName { get; set; }
 

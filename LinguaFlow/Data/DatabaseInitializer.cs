@@ -149,6 +149,7 @@ namespace LinguaFlowUI.Data
                     {
                         FirstName = "Claire",
                         LastName = "Dubois",
+                        Email = "tutor@linguaflow.com",
                         Bio = "Native French tutor from Lyon, focused on pronunciation and everyday conversation.",
                         Availability = "Monday to Saturday, 10 am to 3 pm",
                         LanguageId = french.Id
@@ -157,10 +158,19 @@ namespace LinguaFlowUI.Data
                     {
                         FirstName = "Julien",
                         LastName = "Moreau",
+                        Email = "julien.moreau@linguaflow.com",
                         Bio = "Native French tutor from Paris with a background in literature and phonetics.",
                         Availability = "Monday and Tuesday, 1 pm to 7 pm",
                         LanguageId = french.Id
                     });
+            }
+
+            // Databases created before tutors had an email: link the demo tutor account to its profile.
+            var demoTutor = _context.Tutors.FirstOrDefault(t =>
+                t.Email == null && t.FirstName == "Claire" && t.LastName == "Dubois");
+            if (demoTutor != null)
+            {
+                demoTutor.Email = "tutor@linguaflow.com";
             }
 
             _context.SaveChanges();

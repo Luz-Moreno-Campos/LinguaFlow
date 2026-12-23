@@ -32,6 +32,7 @@ public class RegisterModel : PageModel
     private readonly ILogger<RegisterModel> _logger;
     private readonly IEmailSender _emailSender;
     private readonly StudentService _studentService;
+    private readonly TutorService _tutorService;
 
     public RegisterModel(
         UserManager<IdentityUser> userManager,
@@ -39,7 +40,8 @@ public class RegisterModel : PageModel
         SignInManager<IdentityUser> signInManager,
         ILogger<RegisterModel> logger,
         IEmailSender emailSender,
-        StudentService studentService)
+        StudentService studentService,
+        TutorService tutorService)
     {
         _userManager = userManager;
         _userStore = userStore;
@@ -48,6 +50,7 @@ public class RegisterModel : PageModel
         _logger = logger;
         _emailSender = emailSender;
         _studentService = studentService;
+        _tutorService = tutorService;
     }
 
     /// <summary>
@@ -145,18 +148,26 @@ public class RegisterModel : PageModel
             {
                 _logger.LogInformation("User created a new account with password.");
 
-                // Everyone who registers is a student: give them the role and a student profile
-                // (or link them to the profile an admin already created for the same email).
-                await _userManager.AddToRoleAsync(user, DatabaseInitializer.StudentRole);
-
-                if (_studentService.GetByEmail(Input.Email) == null)
+                if (_tutorService.GetByEmail(Input.Email) != null)
                 {
-                    _studentService.CreateStudent(new Student
+                    // An admin already created a tutor profile for this email: the account is linked to it.
+                    await _userManager.AddToRoleAsync(user, DatabaseInitializer.TutorRole);
+                }
+                else
+                {
+                    // Everyone else is a student: give them the role and a student profile
+                    // (or link them to the profile an admin already created for the same email).
+                    await _userManager.AddToRoleAsync(user, DatabaseInitializer.StudentRole);
+
+                    if (_studentService.GetByEmail(Input.Email) == null)
                     {
-                        FirstName = Input.FirstName,
-                        LastName = Input.LastName,
-                        Email = Input.Email
-                    });
+                        _studentService.CreateStudent(new Student
+                        {
+                            FirstName = Input.FirstName,
+                            LastName = Input.LastName,
+                            Email = Input.Email
+                        });
+                    }
                 }
 
                 var userId = await _userManager.GetUserIdAsync(user);

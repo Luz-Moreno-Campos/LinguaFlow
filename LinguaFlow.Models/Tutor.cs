@@ -15,6 +15,9 @@ namespace LinguaFlow.Models
 
         public string LastName { get; set; } 
 
+        // The email links the tutor profile to the login account (same idea as a student).
+        // It is optional only for tutors created before accounts existed; an admin adds it.
+        public string? Email { get; set; }
         public string? Bio { get; set; } = string.Empty;
 
         // Tutor teaches only one language

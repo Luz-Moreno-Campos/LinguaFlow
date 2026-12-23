@@ -29,6 +29,13 @@
             </div>
 
             <div class="mb-3">
+                <label class="form-label fw-semibold">Email</label>
+                <input asp-for="Email" type="email" class="form-control" />
+                <span asp-validation-for="Email" class="text-danger"></span>
+                <small class="text-muted">The tutor registers with this email to get access to the tutor panel.</small>
+            </div>
+
+            <div class="mb-3">
                 <label class="form-label fw-semibold">Bio</label>
                 <textarea asp-for="Bio" class="form-control"></textarea>
                 <span asp-validation-for="Bio" class="text-danger"></span>

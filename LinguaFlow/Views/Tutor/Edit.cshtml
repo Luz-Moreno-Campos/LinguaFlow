@@ -31,6 +31,21 @@
             </div>
 
             <div class="mb-3">
+                <label class="form-label fw-semibold">Email</label>
+                @if (Model.EmailIsLocked)
+                {
+                    <input asp-for="Email" class="form-control" readonly />
+                    <small class="text-muted">The email links this tutor to their login, so it cannot be changed here.</small>
+                }
+                else
+                {
+                    <input asp-for="Email" type="email" class="form-control" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                    <small class="text-muted">This tutor has no email yet. Once it is saved, the tutor can register with it to get access to the tutor panel.</small>
+                }
+            </div>
+
+            <div class="mb-3">
                 <label class="form-label fw-semibold">Bio</label>
                 <textarea asp-for="Bio" class="form-control"></textarea>
                 <span asp-validation-for="Bio" class="text-danger"></span>

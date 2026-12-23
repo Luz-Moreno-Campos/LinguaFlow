@@ -103,12 +103,22 @@ namespace LinguaFlowUI.Controllers
             {
                 FirstName = vm.FirstName,
                 LastName = vm.LastName,
+                Email = vm.Email.Trim(),
                 Bio = vm.Bio,
                 LanguageId = vm.LanguageId,
                 Availability = vm.Availability
             };
 
-            _tutorService.CreateTutor(tutor);
+            try
+            {
+                _tutorService.CreateTutor(tutor);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ModelState.AddModelError(nameof(vm.Email), ex.Message);
+                vm.Languages = _languageService.GetAll();
+                return View(vm);
+            }
 
             TempData["SuccessMessage"] = "Tutor created successfully.";
 
@@ -129,6 +139,8 @@ namespace LinguaFlowUI.Controllers
                 Id = tutor.Id,
                 FirstName = tutor.FirstName,
                 LastName = tutor.LastName,
+                Email = tutor.Email,
+                EmailIsLocked = !string.IsNullOrEmpty(tutor.Email),
                 Bio = tutor.Bio,
                 LanguageId = tutor.LanguageId,
                 Availability = tutor.Availability,
@@ -142,23 +154,42 @@ namespace LinguaFlowUI.Controllers
         [HttpPost]
         public IActionResult Edit(TutorEditViewModel vm)
         {
+            var existing = _tutorService.GetById(vm.Id);
+
+            if (existing == null)
+                return NotFound();
+
+            // The email links the tutor to a login, so once it is set it cannot be changed from the form.
+            var emailIsLocked = !string.IsNullOrEmpty(existing.Email);
+            var email = emailIsLocked ? existing.Email : vm.Email?.Trim();
+
             if (!ModelState.IsValid)
             {
+                vm.Email = email;
+                vm.EmailIsLocked = emailIsLocked;
                 vm.Languages = _languageService.GetAll();
                 return View(vm);
             }
 
-            var tutor = new Tutor
-            {
-                Id = vm.Id,
-                FirstName = vm.FirstName,
-                LastName = vm.LastName,
-                Bio = vm.Bio,
-                LanguageId = vm.LanguageId,
-                Availability = vm.Availability
-            };
+            // Change the tutor that was just loaded (it is already tracked by the database context).
+            existing.FirstName = vm.FirstName;
+            existing.LastName = vm.LastName;
+            existing.Email = string.IsNullOrWhiteSpace(email) ? null : email;
+            existing.Bio = vm.Bio;
+            existing.LanguageId = vm.LanguageId;
+            existing.Availability = vm.Availability;
 
-            _tutorService.UpdateTutor(tutor);
+            try
+            {
+                _tutorService.UpdateTutor(existing);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ModelState.AddModelError(nameof(vm.Email), ex.Message);
+                vm.EmailIsLocked = emailIsLocked;
+                vm.Languages = _languageService.GetAll();
+                return View(vm);
+            }
 
             TempData["SuccessMessage"] = "Tutor updated successfully.";
 
@@ -201,6 +232,7 @@ namespace LinguaFlowUI.Controllers
                 Id = tutor.Id,
                 FirstName = tutor.FirstName,
                 LastName = tutor.LastName,
+                Email = tutor.Email,
                 Bio = tutor.Bio,
                 LanguageName = tutor.Language?.Name,
                 Availability = tutor.Availability
