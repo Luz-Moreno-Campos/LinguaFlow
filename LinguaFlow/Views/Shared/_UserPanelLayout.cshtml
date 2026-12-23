@@ -75,11 +75,15 @@
                             </li>
                         }
 
-                        @* TUTOR MENU  WILL BE USED  LATER, WHEN I CREATE THE TUTOR PANEL*@
+                        @* TUTOR MENU *@
                         @if (User.IsInRole("Tutor"))
                         {
                             <li class="nav-item">
                                 <a class="nav-link text-light fw-bold" asp-controller="TutorPanel" asp-action="MyStudents">My Students</a>
+                            </li>
+
+                            <li class="nav-item">
+                                <a class="nav-link text-light fw-bold" asp-controller="TutorPanel" asp-action="MyFees">My Fees</a>
                             </li>
 
                             <li class="nav-item">

@@ -1,0 +1,56 @@
+@model List<LinguaFlow.Models.ViewModels.TutorStudentViewModel>
+
+@{
+    Layout = "_UserPanelLayout";
+    ViewData["Title"] = "My Students";
+}
+
+<div class="container py-4">
+    <h2 class="fw-bold mb-4">My Students</h2>
+
+    <div class="card shadow-sm p-3">
+        @if (!Model.Any())
+        {
+            <p class="text-muted m-0">You have no enrollments yet.</p>
+        }
+        else
+        {
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Email</th>
+                        <th>Course</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model)
+                    {
+                        <tr>
+                            <td>@s.StudentName</td>
+                            <td><a href="mailto:@s.StudentEmail">@s.StudentEmail</a></td>
+                            <td>@s.CourseTitle</td>
+                            <td>@s.EnrollmentDate.ToShortDateString()</td>
+                            <td>
+                                @if (s.Status == "PendingConfirmation")
+                                {
+                                    <span class="badge bg-warning text-dark">Pending Confirmation</span>
+                                }
+                                else if (s.Status == "Cancelled")
+                                {
+                                    <span class="badge bg-danger">Cancelled</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">@s.Status</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>

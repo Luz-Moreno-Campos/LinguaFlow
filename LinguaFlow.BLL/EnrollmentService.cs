@@ -35,6 +35,11 @@ namespace LinguaFlow.BLL
             return _enrollmentRepo.GetByStudentId(studentId);
         }
 
+        public List<Enrollment> GetByTutorId(int tutorId)
+        {
+            return _enrollmentRepo.GetByTutorId(tutorId);
+        }
+
         public Enrollment GetById(int id)
         {
             return _enrollmentRepo.GetById(id);

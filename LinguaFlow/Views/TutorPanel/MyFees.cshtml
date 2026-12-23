@@ -1,0 +1,69 @@
+@model LinguaFlow.Models.ViewModels.TutorFeesPageViewModel
+
+@{
+    Layout = "_UserPanelLayout";
+    ViewData["Title"] = "My Fees";
+}
+
+<div class="container py-4">
+    <h2 class="fw-bold mb-4">My Fees</h2>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card shadow-sm p-3">
+                <div class="text-muted">Pending</div>
+                <div class="fs-3 text-warning">@Model.PendingTotal.ToString("C")</div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card shadow-sm p-3">
+                <div class="text-muted">Paid</div>
+                <div class="fs-3 text-success">@Model.PaidTotal.ToString("C")</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm p-3">
+        @if (!Model.Fees.Any())
+        {
+            <p class="text-muted m-0">You have no fees yet. A fee is created when a student enrolls with you.</p>
+        }
+        else
+        {
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Course</th>
+                        <th>Fee</th>
+                        <th>Created</th>
+                        <th>Status</th>
+                        <th>Paid on</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in Model.Fees)
+                    {
+                        <tr>
+                            <td>@f.StudentName</td>
+                            <td>@f.CourseTitle</td>
+                            <td>@f.FeeAmount.ToString("C")</td>
+                            <td>@f.CreatedAt.ToShortDateString()</td>
+                            <td>
+                                @if (f.Status == "Paid")
+                                {
+                                    <span class="badge bg-success">Paid</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning text-dark">@f.Status</span>
+                                }
+                            </td>
+                            <td>@(f.PaidAt?.ToShortDateString() ?? "-")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>

@@ -1,4 +1,5 @@
 ﻿using Linguaflow.DAL;
+using LinguaFlow.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,6 +15,11 @@ namespace LinguaFlow.BLL
         public TutorFeeService(TutorFeeRepository tutorFeeRepository)
         {
             _tutorFeeRepository = tutorFeeRepository;
+        }
+
+        public List<TutorFee> GetByTutorId(int tutorId)
+        {
+            return _tutorFeeRepository.GetByTutorId(tutorId);
         }
 
         public decimal GetPendingFeesTotal()

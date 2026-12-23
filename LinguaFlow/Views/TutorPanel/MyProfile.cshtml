@@ -1,0 +1,53 @@
+@model LinguaFlow.Models.ViewModels.TutorProfileViewModel
+
+@{
+    Layout = "_UserPanelLayout";
+    ViewData["Title"] = "My Profile";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+
+            <div class="card shadow-sm p-4">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2 class="fw-bold m-0">My Profile</h2>
+                    <a asp-action="EditProfile" class="btn btn-primary">Edit Profile</a>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label text-muted fw-semibold">First Name</label>
+                        <p class="fs-5 fw-normal">@Model.FirstName</p>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label text-muted fw-semibold">Last Name</label>
+                        <p class="fs-5 fw-normal">@Model.LastName</p>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label text-muted fw-semibold">Email</label>
+                        <p class="fs-5 fw-normal">@Model.Email</p>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label text-muted fw-semibold">Language</label>
+                        <p class="fs-5 fw-normal">@Model.LanguageName</p>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label text-muted fw-semibold">Availability</label>
+                        <p class="fs-5 fw-normal">@Model.Availability</p>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label text-muted fw-semibold">Bio</label>
+                        <p class="fs-5 fw-normal">@(string.IsNullOrWhiteSpace(Model.Bio) ? "-" : Model.Bio)</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>

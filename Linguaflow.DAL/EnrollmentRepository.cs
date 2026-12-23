@@ -44,6 +44,17 @@ namespace Linguaflow.DAL
         }
 
 
+        public List<Enrollment> GetByTutorId(int tutorId)
+        {
+            return _context.Enrollments
+                .Include(e => e.Student)
+                .Include(e => e.Course)
+                .Include(e => e.Tutor)
+                .Where(e => e.TutorId == tutorId)
+                .OrderByDescending(e => e.EnrollmentDate)
+                .ToList();
+        }
+
         public void CreateEnrollment(Enrollment enrollment)
         {
             _context.Enrollments.Add(enrollment);
