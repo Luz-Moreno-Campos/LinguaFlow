@@ -87,7 +87,7 @@
                                 <select name="status" class="form-select form-select-sm" aria-label="New status">
                                     @foreach (var status in LinguaFlow.Models.EnrollmentStatus.All)
                                     {
-                                        <option value="@status" selected="@(e.Status == status)">@status</option>
+                                        <option value="@status" selected="@(e.Status == status)">@System.Text.RegularExpressions.Regex.Replace(status, "(?<=[a-z])(?=[A-Z])", " ")</option>
                                     }
                                 </select>
 

@@ -9,13 +9,13 @@
     <link rel="stylesheet" href="~/LinguaFlow.styles.css" asp-append-version="true" />
 </head>
 <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <header>
-        <nav class="navbar navbar-expand-sm navbar-light border-bottom shadow-sm mb-3"
-             style="height: 56px; background-color: #5585b5;">
+        <nav class="navbar navbar-expand-md navbar-dark lf-navbar mb-3" aria-label="Main">
 
 
             <div class="container-fluid">
-                <h3 class="nav-link text-light" asp-area="">LinguaFlow </h3>
+                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">Lingua<span>Flow</span></a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
                         aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
@@ -26,39 +26,39 @@
                      
                         
                         <li class="nav-item">
-                            <a class="nav-link text-light fw-bold" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
                         </li>
                      
                     
                         @if (User.Identity.IsAuthenticated && User.IsInRole("Tutor"))
                         {
                             <li class="nav-item">
-                                <a class="nav-link text-light fw-bold" asp-controller="TutorPanel" asp-action="MyStudents">My Students</a>
+                                <a class="nav-link" asp-controller="TutorPanel" asp-action="MyStudents">My Students</a>
                             </li>
 
                             <li class="nav-item">
-                                <a class="nav-link text-light fw-bold" asp-controller="TutorPanel" asp-action="MyFees">My Fees</a>
+                                <a class="nav-link" asp-controller="TutorPanel" asp-action="MyFees">My Fees</a>
                             </li>
 
                             <li class="nav-item">
-                                <a class="nav-link text-light fw-bold" asp-controller="TutorPanel" asp-action="MyProfile">My Profile</a>
+                                <a class="nav-link" asp-controller="TutorPanel" asp-action="MyProfile">My Profile</a>
                             </li>
                         }
 
                         @if (User.Identity.IsAuthenticated && User.IsInRole("Student"))
                         {
                             <li class="nav-item">
-                                <a class="nav-link text-light fw-bold" asp-controller="StudentPanel" asp-action="MyCourses">My Courses</a>
+                                <a class="nav-link" asp-controller="StudentPanel" asp-action="MyCourses">My Courses</a>
                             </li>
 
                             <li class="nav-item">
-                                <a class="nav-link text-light fw-bold" asp-controller="StudentPanel" asp-action="MyProfile">My Profile</a>
+                                <a class="nav-link" asp-controller="StudentPanel" asp-action="MyProfile">My Profile</a>
                             </li>
                         }
 
                     
                         <li class="nav-item">
-                            <a class="nav-link text-light fw-bold" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
                         </li>
 
                     </ul>
@@ -68,16 +68,15 @@
             </div>
         </nav>
     </header>
-    <main role="main" class="flex-grow-1">
+    <main role="main" id="main" class="flex-grow-1">
         <div class="container mt-4">
             @RenderBody()
         </div>
     </main>
 
-    <footer class="footer text-muted fixed-bottom bg-light border-top shadow-sm py-4"
-    >
+    <footer class="lf-footer">
         <div class="container">
-            &copy; 2026 - LinguaFlow - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            &copy; 2026 LinguaFlow &middot; <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
