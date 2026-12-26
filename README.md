@@ -28,19 +28,28 @@ The solution is divided into four main projects:
 ### 👤 Anonymous Users
 * **Landing Page & Explore Tutors:** Browse available tutors by language, language courses, and availability schedules.
 * **Authentication Prompt:** Viewing tutors and courses is open to all visitors, but enrolling requires logging in or registering.
-* **Registration:** Anyone can register with their name, email and password. New accounts get the `Student` role and a student profile (or are linked to the profile an admin already created with the same email).
+* **Registration:** Anyone can register with their name, email and password. New accounts get the `Student` role and a student profile (or are linked to the profile an admin already created with the same email). If an admin already created a tutor with that email, the account gets the `Tutor` role instead. The confirmation link is sent by email.
 
 ### 🎓 Student Role
 * **Course Enrollment:** Select a desired language, choose a course,  view available tutors along with their profiles and availability, and request enrollment with a single click.
-* **Enrollment Workflow:** Upon requesting enrollment, students receive instructions outlining payment details and notification that the tutor will reach out via email to schedule an introductory meeting. Following the meeting, the student completes payment and confirms the enrollment within their panel to begin classes.
-* **Student Panel (`My Courses`):** Monitor course statuses and manage enrollment actions (Confirm or Cancel pending enrollments).
+* **Enrollment Workflow:**
+  1. The student requests an enrollment. They receive an email with the payment details: the course price, GST (5%), retail sales tax (7%), the total, the bank details for an e-transfer or bank transfer, and a reference code (for example `LF-00012`).
+  2. The student pays and replies to that email with the receipt. If card payments are set up (see below), they can instead click **Pay by card** in `My Courses`.
+  3. The admin records the payment, which confirms the enrollment. The student and the tutor are emailed, and the instructor contacts the student within 24 hours to schedule the first lesson.
+  4. Students cannot confirm an enrollment themselves. They can cancel it while it is still pending.
+* **Student Panel (`My Courses`):** Monitor course statuses, see whether the payment was received, pay by card (when set up) and cancel pending enrollments.
 * **Profile Management (`My Profile`):** Update personal details and manage account credentials / password changes.
 
 ### 🛡️ Admin Role
-* **Dashboard & Metrics:** Key performance indicators including total students, total tutors, total enrollments, pending fees, and pending payments. *(Note: Payment received tracking is currently scheduled for upcoming release).*
+* **Dashboard & Metrics:** Total students, tutors and enrollments, payments received and pending, and tutor fees pending.
+* **Payments page:** Lists every student payment and tutor fee. The admin records a payment as received (choosing E-transfer or Debit/credit card), which confirms the enrollment, and marks tutor fees as paid.
 * **Tutor Management:** Full CRUD functionality, detailed profile views, and filtering options by name and language.
 * **Student Management:** Full CRUD functionality, filtering options  and detailed views for registered students.
-* **Enrollment Oversight:** Comprehensive listing of all system enrollments with multi-criteria filtering (by Student, Tutor, Course, and Status).
+* **Enrollment Oversight:** Comprehensive listing of all system enrollments with multi-criteria filtering (by Student, Tutor, Course, and Status). The admin can also set a status by hand.
+
+### 🧑‍🏫 Tutor Role
+* **Registration:** An admin creates the tutor with an email. When that person registers with the same email, the account is linked to the tutor profile. The email cannot be changed once set.
+* **Tutor Panel:** `My Students` (enrollments and the student's email), `My Fees` (pending and paid totals) and `My Profile` (edit bio, availability and password; the name and email are managed by the admin). A tutor only sees their own data.
 
 ---
 
@@ -50,6 +59,8 @@ The solution is divided into four main projects:
 * **Architecture:** N-Tier (DAL, BLL, Models, MVC)
 * **Database & ORM:** SQL Server, Entity Framework Core 8 (Code-First using Fluent API)
 * **Identity & Security:** ASP.NET Core Identity (Role-based Authorization: `Admin`, `Tutor`, `Student`)
+* **Email:** an `IEmailDelivery` interface. In development each email is saved as an HTML file in `LinguaFlow/App_Data/emails` instead of being sent, so no account is needed. There is no real email provider yet.
+* **Card payments:** Stripe Checkout in **test mode** (the `Stripe.net` package). The card is typed on Stripe's own page, so card numbers never reach this application.
 * **Frontend & UI:** Razor Views, HTML5, CSS3, Bootstrap 5
 * **Client-Side Validation:** 
   * **jQuery & jQuery Validation:** Handles client-side form validation rules.
@@ -68,12 +79,12 @@ The solution is divided into four main projects:
 
 The domain model consists of **7 core entities** managed via EF Core Code-First with custom Fluent API mappings:
 
-* **`Student` & `Tutor`:** Profiles linked to Identity security principals. Tutors teach a specific `Language` and provide 1-on-1 instruction. *(Note: Full Identity account features for Tutors are scheduled for a future release).*
+* **`Student` & `Tutor`:** Profiles linked to Identity security principals. Tutors teach a specific `Language` and provide 1-on-1 instruction. A student or tutor profile is linked to a login by email.
 * **`Language`:** Defines the language taught by a tutor.
 * **`Course`:** Catalog of specialized study programs (e.g., Business, Academic, Travel, Specific Purposes). Courses are taught 1-on-1; students can take multiple courses with the same or different tutors, but cannot have two active enrollments with the same course-tutor combination. A cancelled enrollment is kept as history and the student can enroll again.
-* **`Enrollment`:** Central join entity connecting `Student`, `Tutor`, and `Course`. Tracks registration state (`PendingConfirmation`, `Confirmed`, `Cancelled`).
-* **`Payment`:** Auto-generated upon enrollment to manage student transaction details and payment statuses.
-* **`TutorFee`:** Auto-generated upon enrollment to track compensation records for tutors.
+* **`Enrollment`:** Central join entity connecting `Student`, `Tutor`, and `Course`. Tracks registration state (`PendingConfirmation`, `Confirmed`, `Active`, `Cancelled`).
+* **`Payment`:** Auto-generated upon enrollment. Stores the course price, GST, retail sales tax, the total, the status, the method and the date paid.
+* **`TutorFee`:** Auto-generated upon enrollment: 60% of the course price before tax.
 
 *(Note: Admin is implemented strictly as a role with dedicated Controllers, Services, and Views, rather than a standalone domain entity).*
 
@@ -108,7 +119,14 @@ When `ASPNETCORE_ENVIRONMENT` is `Development` (the default with `dotnet run` fr
 
 In any other environment **no account is created from the code**. To create the first admin, set `Seed__AdminEmail` and `Seed__AdminPassword` (environment variables or configuration) before the first start.
 
-*(New accounts must confirm their email. There is no email sender yet, so in Development the confirmation link is shown on the page after registering. Email delivery is on the roadmap.)*
+New accounts must confirm their email. In Development the email is not sent: open the newest file in `LinguaFlow/App_Data/emails` and click the link inside. The same folder holds the payment and enrollment emails.
+
+### Payment settings
+
+* **Bank details in the payment email** come from the `Payments` section of `appsettings.json`. The values in the repository are **fake demo values** (`payments@linguaflow.example`, account `0000000`); replace them to use real ones.
+* **Tax rates** (5% GST and 7% retail sales tax) are the Manitoba rates, set in `PriceBreakdown`. They are demo settings: this project does not decide whether tutoring is taxable.
+* **Card payments** stay hidden until the Stripe test keys are set. Set `Stripe:SecretKey` and `Stripe:WebhookSecret` with user secrets or environment variables, never in a committed file. For local testing, forward Stripe's notifications to the app, for example with `stripe listen --forward-to https://localhost:<port>/stripe/webhook`, and pay with one of Stripe's test cards.
+* **Receipts for e-transfers:** the student replies to the payment email. The application does not read replies; the admin reads them in the payments mailbox and then records the payment in the Payments page.
 
 ---
 
@@ -120,19 +138,25 @@ dotnet test
 
 The tests run the real repositories, services and the whole web application against an in-memory SQLite database, so unique indexes and foreign keys are enforced. They cover:
 
-* **Enrollment rules:** creating the pending payment and tutor fee, duplicate and unknown course/tutor, enrolling again after cancelling, students answering only their own enrollments, valid statuses only.
+* **Enrollment rules:** creating the pending payment and tutor fee, duplicate and unknown course/tutor, enrolling again after cancelling, students cancelling only their own enrollments, valid statuses only.
+* **Payments:** the tax breakdown and rounding, marking payments and tutor fees as paid, the admin confirming the enrollment, the dashboard totals, and students being unable to use the admin payment pages.
+* **Emails:** the confirmation email and link, the payment and confirmation emails, and the development file delivery.
+* **Card payments:** the Stripe signature check (using signatures built the way Stripe builds them), wrong amount or currency refused, a repeated notification doing nothing. The tests never call Stripe.
+* **Tutor accounts:** linking by email, the tutor panel, and a tutor never seeing another tutor's data.
 * **Student and tutor services:** unique emails, deleting records that have enrollments, filtering by name and language.
 * **Startup data:** roles, catalog and demo accounts in Development, and no accounts from the code in Production.
-* **The running application:** registration (role and student profile), login, admin pages closed to students, antiforgery protection on forms, the full enroll → confirm flow, and the admin pages.
+* **The running application:** registration (role and student profile), login, admin pages closed to students, antiforgery protection on forms, the full enroll → pay → confirm flow, and the admin pages.
 
 ---
 
 ## 📋 Roadmap / Upcoming Features
 
-- [ ] **Tutor Identity Integration:** Full user account registration, login, and dashboard access for Tutors.  
-- [ ] **Payment  Integration:** Complete processing, and record-keeping for received payments in the Admin Panel.  
-- [ ] **Email Notifications:** Automated email delivery for payment details and meeting scheduling upon course enrollment.  
- 
+- [x] **Tutor accounts:** registration, login and a tutor panel.
+- [x] **Payments:** the admin records received payments and paid tutor fees.
+- [x] **Email:** account confirmation, payment details and enrollment confirmation (saved as files in development).
+- [x] **Card payments:** Stripe Checkout in test mode.
+- [ ] **Real email delivery:** a provider behind `IEmailDelivery`, and a mailbox for receipt replies.
+- [ ] **UI redesign.** The screenshots below show the earlier design.
 
 ---
 
