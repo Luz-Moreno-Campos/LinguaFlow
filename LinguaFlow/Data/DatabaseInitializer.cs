@@ -94,10 +94,10 @@ namespace LinguaFlowUI.Data
             if (!_context.Courses.Any())
             {
                 _context.Courses.AddRange(
-                    new Course { Title = "Business", Description = BusinessDescription, Price = 250m },
-                    new Course { Title = "Academic", Description = AcademicDescription, Price = 220m },
-                    new Course { Title = "Travel", Description = TravelDescription, Price = 180m },
-                    new Course { Title = "Specific Purposes", Description = SpecificPurposesDescription, Price = 260m });
+                    new Course { Title = "Business", Description = BusinessDescription, HourlyRate = 45m },
+                    new Course { Title = "Academic", Description = AcademicDescription, HourlyRate = 40m },
+                    new Course { Title = "Travel", Description = TravelDescription, HourlyRate = 35m },
+                    new Course { Title = "Specific Purposes", Description = SpecificPurposesDescription, HourlyRate = 50m });
             }
             else
             {
@@ -106,6 +106,12 @@ namespace LinguaFlowUI.Data
                 ReplaceShortDescription("Academic", "Reading, writing and speaking skills for study and exam preparation.", AcademicDescription);
                 ReplaceShortDescription("Travel", "Practical conversation for getting around and talking with people abroad.", TravelDescription);
                 ReplaceShortDescription("Specific Purposes", "A course built around your own field, such as health, law or technology.", SpecificPurposesDescription);
+
+                // Databases created before hourly billing hold the old monthly sample prices: replace only those exact values.
+                ReplaceSampleRate("Business", 250m, 45m);
+                ReplaceSampleRate("Academic", 220m, 40m);
+                ReplaceSampleRate("Travel", 180m, 35m);
+                ReplaceSampleRate("Specific Purposes", 260m, 50m);
             }
 
             _context.SaveChanges();
@@ -126,6 +132,16 @@ namespace LinguaFlowUI.Data
         private const string SpecificPurposesDescription =
             "A course built around your own field, such as health, law, technology or hospitality. " +
             "You and your tutor choose the vocabulary and situations you need for your work or studies and practise them in realistic conversations.";
+
+        private void ReplaceSampleRate(string title, decimal oldRate, decimal newRate)
+        {
+            var course = _context.Courses.FirstOrDefault(c => c.Title == title && c.HourlyRate == oldRate);
+
+            if (course != null)
+            {
+                course.HourlyRate = newRate;
+            }
+        }
 
         private void ReplaceShortDescription(string title, string oldText, string newText)
         {

@@ -31,7 +31,7 @@ The solution is divided into four main projects:
 * **Registration:** Anyone can register with their name, email and password. New accounts get the `Student` role and a student profile (or are linked to the profile an admin already created with the same email). If an admin already created a tutor with that email, the account gets the `Tutor` role instead. The confirmation link is sent by email.
 
 ### 🎓 Student Role
-* **Courses:** each course has a description, a regular schedule of 1 hour a week and a monthly price (the sample prices are invented). A note tells students they can take as many hours a week as they like, depending on their goals.
+* **Courses:** each course has a description, a regular schedule of 1 hour a week and a price per hour (the sample prices are invented). Students are charged each calendar month for the classes scheduled in that month. A note tells students they can take as many hours a week as they like, depending on their goals.
 * **Course Enrollment:** Select a desired language, choose a course,  view available tutors along with their profiles and availability, and request enrollment with a single click.
 * **Enrollment Workflow:**
   1. The student requests an enrollment. They receive an email with the payment details: the course price, GST (5%), retail sales tax (7%), the total, the bank details for an e-transfer or bank transfer, and a reference code (for example `LF-00012`).

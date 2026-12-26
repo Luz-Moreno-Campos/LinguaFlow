@@ -14,7 +14,8 @@ namespace LinguaFlow.Models
 
         public string? Description { get; set; } = "The description for this course will be available soon";
 
-        public decimal Price { get; set; }
+        // Price of one hour of class, before taxes.
+        public decimal HourlyRate { get; set; }
 
         // Many-to-many with Tutor
         public ICollection<Tutor> Tutors { get; set; } = new List<Tutor>();

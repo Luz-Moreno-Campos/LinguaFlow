@@ -146,6 +146,44 @@ namespace LinguaFlow.Tests
         }
 
         [Fact]
+        public async Task EveryCourse_HasAnHourlyRate()
+        {
+            using var connection = OpenConnection();
+            using var provider = BuildServices(connection, Environments.Production);
+
+            await InitializeAsync(provider);
+
+            using var scope = provider.CreateScope();
+            var courses = await scope.ServiceProvider.GetRequiredService<LinguaFlowContext>().Courses.ToListAsync();
+            Assert.Equal(45m, courses.Single(c => c.Title == "Business").HourlyRate);
+            Assert.Equal(40m, courses.Single(c => c.Title == "Academic").HourlyRate);
+            Assert.Equal(35m, courses.Single(c => c.Title == "Travel").HourlyRate);
+            Assert.Equal(50m, courses.Single(c => c.Title == "Specific Purposes").HourlyRate);
+        }
+
+        [Fact]
+        public async Task OldMonthlySamplePrices_AreReplaced_ButARateTheAdminSetIsKept()
+        {
+            using var connection = OpenConnection();
+            using var provider = BuildServices(connection, Environments.Production);
+            await InitializeAsync(provider);
+            using (var scope = provider.CreateScope())
+            {
+                var context = scope.ServiceProvider.GetRequiredService<LinguaFlowContext>();
+                context.Courses.Single(c => c.Title == "Business").HourlyRate = 250m;
+                context.Courses.Single(c => c.Title == "Travel").HourlyRate = 38.50m;
+                await context.SaveChangesAsync();
+            }
+
+            await InitializeAsync(provider);
+
+            using var check = provider.CreateScope();
+            var courses = await check.ServiceProvider.GetRequiredService<LinguaFlowContext>().Courses.ToListAsync();
+            Assert.Equal(45m, courses.Single(c => c.Title == "Business").HourlyRate);
+            Assert.Equal(38.50m, courses.Single(c => c.Title == "Travel").HourlyRate);
+        }
+
+        [Fact]
         public async Task Production_CreatesOnlyTheAdminThatIsConfigured()
         {
             using var connection = OpenConnection();

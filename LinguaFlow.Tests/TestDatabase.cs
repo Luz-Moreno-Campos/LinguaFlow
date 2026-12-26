@@ -75,8 +75,8 @@ namespace LinguaFlow.Tests
 
             French = new Language { Name = "French" };
             Spanish = new Language { Name = "Spanish" };
-            Business = new Course { Title = "Business", Price = 200m };
-            Travel = new Course { Title = "Travel", Price = 100.55m };
+            Business = new Course { Title = "Business", HourlyRate = 200m };
+            Travel = new Course { Title = "Travel", HourlyRate = 100.55m };
             Ana = new Student { FirstName = "Ana", LastName = "Lopez", Email = "ana@email.com" };
             Ben = new Student { FirstName = "Ben", LastName = "Stone", Email = "ben@email.com" };
             Claire = new Tutor

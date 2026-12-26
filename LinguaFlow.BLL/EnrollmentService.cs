@@ -69,7 +69,7 @@ namespace LinguaFlow.BLL
             }
 
             var now = DateTime.UtcNow;
-            var price = PriceBreakdown.For(course.Price);
+            var price = PriceBreakdown.For(course.HourlyRate);
 
             var enrollment = new Enrollment
             {
@@ -91,7 +91,7 @@ namespace LinguaFlow.BLL
                 TutorFee = new TutorFee
                 {
                     TutorId = tutorId,
-                    FeeAmount = Math.Round(course.Price * TutorFeeRate, 2),
+                    FeeAmount = Math.Round(course.HourlyRate * TutorFeeRate, 2),
                     Status = "Pending",
                     CreatedAt = now
                 }

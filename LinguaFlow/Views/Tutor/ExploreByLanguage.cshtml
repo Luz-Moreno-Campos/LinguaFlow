@@ -40,7 +40,7 @@
             <option value="" selected disabled>-- Choose a course --</option>
             @foreach (var course in Model.Courses)
             {
-                <option value="@course.Id" data-description="@course.Description" data-price="@course.Price.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)">
+                <option value="@course.Id" data-description="@course.Description" data-price="@course.HourlyRate.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)">
                     @course.Title
                 </option>
             }
@@ -55,9 +55,10 @@
             <dl class="row mb-2">
                 <dt class="col-sm-4">Classes</dt>
                 <dd class="col-sm-8">Regular schedule: @LinguaFlow.Models.CourseTerms.RegularClasses</dd>
-                <dt class="col-sm-4">Monthly price</dt>
-                <dd class="col-sm-8"><strong>$<span id="coursePrice"></span></strong> (for @LinguaFlow.Models.CourseTerms.RegularClasses; taxes are added at payment)</dd>
+                <dt class="col-sm-4">Price per hour</dt>
+                <dd class="col-sm-8"><strong>$<span id="coursePrice"></span></strong> (taxes are added at payment)</dd>
             </dl>
+            <p class="mb-2 text-muted">@LinguaFlow.Models.CourseTerms.BillingNote</p>
             <p class="mb-0 text-muted">@LinguaFlow.Models.CourseTerms.ExtraHoursNote</p>
         </div>
     </div>

@@ -79,7 +79,7 @@ namespace LinguaFlow.Tests
         }
 
         [Fact]
-        public async Task CoursePage_ShowsTheScheduleTheMonthlyPriceAndTheExtraHoursNote()
+        public async Task CoursePage_ShowsTheScheduleTheHourlyPriceTheBillingRuleAndTheExtraHoursNote()
         {
             using var app = new WebApp();
             var (languageId, _, _) = await FirstFrenchChoiceAsync(app);
@@ -87,9 +87,11 @@ namespace LinguaFlow.Tests
             var html = await (await app.NewBrowser().GetAsync($"/Tutor/ByLanguage/{languageId}")).Content.ReadAsStringAsync();
 
             Assert.Contains("1 hour a week", html);
-            Assert.Contains("Monthly price", html);
+            Assert.Contains("Price per hour", html);
+            Assert.DoesNotContain("Monthly price", html);
+            Assert.Contains("charged each calendar month", html);
             Assert.Contains("as many hours a week as you like", html);
-            Assert.Contains("data-price=\"250.00\"", html);   // the seeded Business course
+            Assert.Contains("data-price=\"45.00\"", html);   // the seeded Business course
         }
 
         [Fact]

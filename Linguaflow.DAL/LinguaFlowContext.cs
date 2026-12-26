@@ -92,7 +92,7 @@ namespace Linguaflow.DAL
                 .HasMaxLength(500);
 
             modelBuilder.Entity<Course>()
-                .Property(c => c.Price)
+                .Property(c => c.HourlyRate)
                 .HasPrecision(10, 2)
                 .IsRequired();
 
