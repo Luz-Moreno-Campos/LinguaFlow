@@ -2,6 +2,7 @@ using Linguaflow.DAL;
 using LinguaFlow.BLL;
 using LinguaFlowUI.Data;
 using LinguaFlowUI.Email;
+using LinguaFlowUI.Payments;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -66,6 +67,9 @@ namespace LinguaFlowUI
 
             builder.Services.AddSingleton(
                 builder.Configuration.GetSection("Payments").Get<PaymentInstructions>() ?? new PaymentInstructions());
+            builder.Services.AddSingleton(
+                builder.Configuration.GetSection("Stripe").Get<StripeSettings>() ?? new StripeSettings());
+            builder.Services.AddSingleton<IPaymentGateway, StripePaymentGateway>();
             builder.Services.AddScoped<NotificationService>();
 
             builder.Services.AddScoped<AdminService>();

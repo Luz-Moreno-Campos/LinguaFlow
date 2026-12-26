@@ -14,13 +14,16 @@ namespace LinguaFlow.BLL
         private readonly EnrollmentRepository _enrollments;
         private readonly PaymentInstructions _instructions;
         private readonly ILogger<NotificationService> _logger;
+        private readonly IPaymentGateway _gateway;
 
         public NotificationService(
+            IPaymentGateway gateway,
             IEmailDelivery delivery,
             EnrollmentRepository enrollments,
             PaymentInstructions instructions,
             ILogger<NotificationService> logger)
         {
+            _gateway = gateway;
             _delivery = delivery;
             _enrollments = enrollments;
             _instructions = instructions;
@@ -62,7 +65,14 @@ namespace LinguaFlow.BLL
             student.Append($"<tr><td>Account number</td><td>{H(_instructions.AccountNumber)}</td></tr>");
             student.Append($"<tr><td>Reference (please include it)</td><td><strong>{reference}</strong></td></tr>");
             student.Append("</table>");
-            student.Append("<h3>What happens next</h3>");
+            if (_gateway.IsConfigured)
+            {
+                student.Append("<h3>Or pay by debit or credit card</h3>");
+                student.Append("<p>Sign in, open <strong>My Courses</strong> and click <strong>Pay by card</strong>. ");
+                student.Append("The payment is checked automatically and your enrollment is confirmed right away, so you do not need to send a receipt.</p>");
+            }
+
+            student.Append("<h3>What happens next (e-transfer or bank transfer)</h3>");
             student.Append("<ol>");
             student.Append("<li>Make the payment.</li>");
             student.Append("<li><strong>Reply to this email with your payment receipt</strong> (a screenshot or PDF is fine).</li>");

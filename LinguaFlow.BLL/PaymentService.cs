@@ -60,6 +60,40 @@ namespace LinguaFlow.BLL
             return MarkPaidOutcome.Updated;
         }
 
+        public const string CardCurrency = "cad";
+
+        /// <summary>
+        /// The card provider says a payment was paid. The amount and currency are checked against the payment
+        /// before it is marked as received, and a repeated notification does nothing.
+        /// </summary>
+        public MarkPaidOutcome RecordCardPayment(int paymentId, long amountInCents, string currency)
+        {
+            var payment = _paymentRepository.GetById(paymentId);
+
+            if (payment == null)
+            {
+                return MarkPaidOutcome.NotFound;
+            }
+
+            if (payment.Status == PaymentStatus.Paid)
+            {
+                return MarkPaidOutcome.AlreadyPaid;
+            }
+
+            if (amountInCents != ToCents(payment.Amount)
+                || !string.Equals(currency, CardCurrency, StringComparison.OrdinalIgnoreCase))
+            {
+                return MarkPaidOutcome.AmountMismatch;
+            }
+
+            return MarkAsPaid(paymentId, "Debit/credit card");
+        }
+
+        public static long ToCents(decimal amount)
+        {
+            return (long)Math.Round(amount * 100m, 0, MidpointRounding.AwayFromZero);
+        }
+
         public int GetEnrollmentId(int paymentId)
         {
             return _paymentRepository.GetById(paymentId)!.EnrollmentId;

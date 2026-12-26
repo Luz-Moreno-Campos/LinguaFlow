@@ -47,6 +47,9 @@ namespace LinguaFlow.BLL
         AlreadyPaid,
 
         /// <summary>The payment method is not one of the allowed ones.</summary>
-        InvalidMethod
+        InvalidMethod,
+
+        /// <summary>The card provider reported a different amount or currency than the payment.</summary>
+        AmountMismatch
     }
 }

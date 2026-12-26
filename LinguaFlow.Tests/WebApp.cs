@@ -19,6 +19,8 @@ namespace LinguaFlow.Tests
         private readonly SqliteConnection _connection = new("Data Source=:memory:");
         private readonly string _environment;
 
+        public FakePaymentGateway Gateway { get; } = new();
+
         /// <summary>Every email the application tried to send.</summary>
         public CapturingEmailDelivery SentEmails { get; } = new();
 
@@ -41,6 +43,11 @@ namespace LinguaFlow.Tests
                 services.RemoveAll<IEmailDelivery>();
                 services.AddSingleton(SentEmails);
                 services.AddSingleton<IEmailDelivery>(SentEmails);
+
+                // The card provider is replaced too, so tests never call Stripe.
+                services.RemoveAll<IPaymentGateway>();
+                services.AddSingleton(Gateway);
+                services.AddSingleton<IPaymentGateway>(Gateway);
             });
         }
 

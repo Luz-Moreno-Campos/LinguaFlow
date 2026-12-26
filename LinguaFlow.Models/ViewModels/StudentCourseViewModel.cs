@@ -15,6 +15,7 @@ namespace LinguaFlow.Models.ViewModels
         public string Status { get; set; }
         public bool PaymentReceived { get; set; }
         public decimal Amount { get; set; }
+        public bool CanPayByCard { get; set; }
     }
 
 }

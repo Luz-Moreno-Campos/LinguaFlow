@@ -13,12 +13,15 @@ namespace LinguaFlowUI.Controllers
         private readonly EnrollmentService _enrollmentService;
         private readonly StudentService _studentService;
         private readonly UserManager<IdentityUser> _userManager;
+        private readonly IPaymentGateway _gateway;
 
         public StudentPanelController(
+            IPaymentGateway gateway,
             EnrollmentService enrollmentService,
             StudentService studentService,
             UserManager<IdentityUser> userManager)
         {
+            _gateway = gateway;
             _enrollmentService = enrollmentService;
             _studentService = studentService;
             _userManager = userManager;
@@ -42,7 +45,10 @@ namespace LinguaFlowUI.Controllers
                 EnrollmentDate = e.EnrollmentDate,
                 Status = e.Status,
                 PaymentReceived = e.Payment?.Status == PaymentStatus.Paid,
-                Amount = e.Payment?.Amount ?? 0m
+                Amount = e.Payment?.Amount ?? 0m,
+                CanPayByCard = _gateway.IsConfigured
+                    && e.Status == EnrollmentStatus.PendingConfirmation
+                    && e.Payment?.Status == PaymentStatus.Pending
             }).ToList();
 
             return View(vm);

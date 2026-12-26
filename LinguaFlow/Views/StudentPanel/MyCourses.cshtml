@@ -7,6 +7,13 @@
 <div class="container py-4">
     <h2 class="fw-bold mb-4">My Courses</h2>
 
+    @if (Context.Request.Query["card"] == "done")
+    {
+        <div class="alert alert-info">
+            Thank you! Your card payment is being checked. Your enrollment is confirmed as soon as the payment arrives, and we email you.
+        </div>
+    }
+
     <div class="card shadow-sm p-3">
         <table class="table table-striped align-middle">
             <thead>
@@ -53,7 +60,14 @@
                             @if (c.Status == "PendingConfirmation" || c.Status == "Pending Confirmation" || c.Status == "Pending")
                             {
                                 <div class="d-flex gap-2">
-                                  
+                                    @if (c.CanPayByCard)
+                                    {
+                                        <form asp-controller="CardPayment" asp-action="Pay" method="post">
+                                            <input type="hidden" name="enrollmentId" value="@c.EnrollmentId" />
+                                            <button type="submit" class="btn btn-primary btn-sm fw-semibold">Pay by card</button>
+                                        </form>
+                                    }
+
                                     <form asp-controller="StudentPanel" asp-action="CancelEnrollment" method="post">
                                         <input type="hidden" name="enrollmentId" value="@c.EnrollmentId" />
                                         <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">
