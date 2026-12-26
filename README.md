@@ -61,7 +61,7 @@ The solution is divided into four main projects:
 * **Identity & Security:** ASP.NET Core Identity (Role-based Authorization: `Admin`, `Tutor`, `Student`)
 * **Email:** an `IEmailDelivery` interface. In development each email is saved as an HTML file in `LinguaFlow/App_Data/emails` instead of being sent, so no account is needed. There is no real email provider yet.
 * **Card payments:** Stripe Checkout in **test mode** (the `Stripe.net` package). The card is typed on Stripe's own page, so card numbers never reach this application.
-* **Frontend & UI:** Razor Views, HTML5, CSS3, Bootstrap 5 restyled with a custom design system in `wwwroot/css/site.css` (colours, headings, buttons, cards, tables and status badges)
+* **Frontend & UI:** Razor Views, HTML5, CSS3, Bootstrap 5 restyled with a custom design system in `wwwroot/css/site.css` (colours, headings, buttons, cards, tables and status badges). The Inter and Fraunces fonts are included in the project (SIL Open Font License), so pages never load fonts from another server
 * **Client-Side Validation:** 
   * **jQuery & jQuery Validation:** Handles client-side form validation rules.
   * **jQuery Unobtrusive Validation:** Parses C# Data Annotations directly from Razor views to show instant error messages in the browser without reloading the page

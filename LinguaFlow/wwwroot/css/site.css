@@ -1,4 +1,14 @@
 /* ==========================================================================
+   Fonts are included in the project (wwwroot/fonts), so the site never calls another server.
+   Inter and Fraunces are licensed under the SIL Open Font License 1.1 (see the OFL-*.txt files).
+   ========================================================================== */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/fraunces-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 700; font-display: swap; src: url("../fonts/fraunces-latin-700-normal.woff2") format("woff2"); }
+
+/* ==========================================================================
    LinguaFlow design system: "Warm Editorial"
    Bootstrap 5.1 is kept; its colours and components are restyled here.
    Colour pairs used for text were checked for contrast (WCAG AA, 4.5:1):
