@@ -40,7 +40,7 @@
             <option value="" selected disabled>-- Choose a course --</option>
             @foreach (var course in Model.Courses)
             {
-                <option value="@course.Id" data-description="@course.Description">
+                <option value="@course.Id" data-description="@course.Description" data-price="@course.Price.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)">
                     @course.Title
                 </option>
             }
@@ -49,6 +49,16 @@
         <h3 class="fw-bold mb-3">Course Description</h3>
         <div id="courseDescription" class="p-3 border-start border-3 fst-italic border-primary bg-light-subtle rounded-end mb-4" style="min-height: 80px;">
             <span class="text-muted fs-6">Please select a course above to see its details.</span>
+        </div>
+
+        <div id="courseTerms" class="card p-3 mb-4" hidden>
+            <dl class="row mb-2">
+                <dt class="col-sm-4">Classes</dt>
+                <dd class="col-sm-8">Regular schedule: @LinguaFlow.Models.CourseTerms.RegularClasses</dd>
+                <dt class="col-sm-4">Monthly price</dt>
+                <dd class="col-sm-8"><strong>$<span id="coursePrice"></span></strong> (for @LinguaFlow.Models.CourseTerms.RegularClasses; taxes are added at payment)</dd>
+            </dl>
+            <p class="mb-0 text-muted">@LinguaFlow.Models.CourseTerms.ExtraHoursNote</p>
         </div>
     </div>
 
@@ -105,11 +115,18 @@
 
             // Actualizar la descripción en pantalla
             var descBox = document.getElementById("courseDescription");
+            var text = document.createElement("span");
             if (description && description.trim() !== "") {
-                descBox.innerHTML = '<span>' + description + '</span>';
+                text.textContent = description;
             } else {
-                descBox.innerHTML = '<span class="text-muted fs-6">No description available for this course.</span>';
+                text.className = "text-muted fs-6";
+                text.textContent = "No description available for this course.";
             }
+            descBox.replaceChildren(text);
+
+            // Schedule and monthly price
+            document.getElementById("coursePrice").textContent = selectedOption.getAttribute("data-price");
+            document.getElementById("courseTerms").hidden = false;
 
             // Actualizar el valor del courseId en todos los formularios de los tutores
             var hiddenInputs = document.querySelectorAll(".selectedCourseId");

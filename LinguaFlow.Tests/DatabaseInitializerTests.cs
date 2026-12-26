@@ -109,6 +109,43 @@ namespace LinguaFlow.Tests
         }
 
         [Fact]
+        public async Task EveryCourse_HasAProperDescription()
+        {
+            using var connection = OpenConnection();
+            using var provider = BuildServices(connection, Environments.Production);
+
+            await InitializeAsync(provider);
+
+            using var scope = provider.CreateScope();
+            var courses = await scope.ServiceProvider.GetRequiredService<LinguaFlowContext>().Courses.ToListAsync();
+            Assert.Equal(4, courses.Count);
+            Assert.All(courses, c => Assert.True(c.Description!.Length > 150, c.Title));
+        }
+
+        [Fact]
+        public async Task OldShortDescriptions_AreReplaced_ButACustomDescriptionIsKept()
+        {
+            using var connection = OpenConnection();
+            using var provider = BuildServices(connection, Environments.Production);
+            await InitializeAsync(provider);
+            using (var scope = provider.CreateScope())
+            {
+                var context = scope.ServiceProvider.GetRequiredService<LinguaFlowContext>();
+                context.Courses.Single(c => c.Title == "Business").Description =
+                    "Professional vocabulary and communication for meetings, emails and presentations.";
+                context.Courses.Single(c => c.Title == "Travel").Description = "Written by the admin";
+                await context.SaveChangesAsync();
+            }
+
+            await InitializeAsync(provider);
+
+            using var check = provider.CreateScope();
+            var courses = await check.ServiceProvider.GetRequiredService<LinguaFlowContext>().Courses.ToListAsync();
+            Assert.True(courses.Single(c => c.Title == "Business").Description!.Length > 150);
+            Assert.Equal("Written by the admin", courses.Single(c => c.Title == "Travel").Description);
+        }
+
+        [Fact]
         public async Task Production_CreatesOnlyTheAdminThatIsConfigured()
         {
             using var connection = OpenConnection();

@@ -94,33 +94,47 @@ namespace LinguaFlowUI.Data
             if (!_context.Courses.Any())
             {
                 _context.Courses.AddRange(
-                    new Course
-                    {
-                        Title = "Business",
-                        Description = "Professional vocabulary and communication for meetings, emails and presentations.",
-                        Price = 250m
-                    },
-                    new Course
-                    {
-                        Title = "Academic",
-                        Description = "Reading, writing and speaking skills for study and exam preparation.",
-                        Price = 220m
-                    },
-                    new Course
-                    {
-                        Title = "Travel",
-                        Description = "Practical conversation for getting around and talking with people abroad.",
-                        Price = 180m
-                    },
-                    new Course
-                    {
-                        Title = "Specific Purposes",
-                        Description = "A course built around your own field, such as health, law or technology.",
-                        Price = 260m
-                    });
+                    new Course { Title = "Business", Description = BusinessDescription, Price = 250m },
+                    new Course { Title = "Academic", Description = AcademicDescription, Price = 220m },
+                    new Course { Title = "Travel", Description = TravelDescription, Price = 180m },
+                    new Course { Title = "Specific Purposes", Description = SpecificPurposesDescription, Price = 260m });
+            }
+            else
+            {
+                // Databases created before the longer descriptions still have the first, short text: replace only that exact text.
+                ReplaceShortDescription("Business", "Professional vocabulary and communication for meetings, emails and presentations.", BusinessDescription);
+                ReplaceShortDescription("Academic", "Reading, writing and speaking skills for study and exam preparation.", AcademicDescription);
+                ReplaceShortDescription("Travel", "Practical conversation for getting around and talking with people abroad.", TravelDescription);
+                ReplaceShortDescription("Specific Purposes", "A course built around your own field, such as health, law or technology.", SpecificPurposesDescription);
             }
 
             _context.SaveChanges();
+        }
+
+        private const string BusinessDescription =
+            "One-on-one lessons focused on the language you use at work: meetings, emails, phone calls, presentations and negotiations. " +
+            "Your tutor adapts the topics to your job and your level, from everyday office conversation to formal writing.";
+
+        private const string AcademicDescription =
+            "Lessons that build the skills needed for study: reading academic texts, writing essays and reports, following lectures, " +
+            "taking part in discussions and giving presentations. If you are preparing for a language exam, ask your tutor to practise its format.";
+
+        private const string TravelDescription =
+            "Practical conversation for trips and life abroad: transport, hotels, restaurants, shopping, asking for directions and meeting people. " +
+            "You practise real situations so you feel ready to use the language when you travel.";
+
+        private const string SpecificPurposesDescription =
+            "A course built around your own field, such as health, law, technology or hospitality. " +
+            "You and your tutor choose the vocabulary and situations you need for your work or studies and practise them in realistic conversations.";
+
+        private void ReplaceShortDescription(string title, string oldText, string newText)
+        {
+            var course = _context.Courses.FirstOrDefault(c => c.Title == title && c.Description == oldText);
+
+            if (course != null)
+            {
+                course.Description = newText;
+            }
         }
 
         /// <summary>Demo accounts and sample tutors, only for local development.</summary>

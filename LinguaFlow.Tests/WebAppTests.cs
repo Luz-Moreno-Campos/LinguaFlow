@@ -79,6 +79,20 @@ namespace LinguaFlow.Tests
         }
 
         [Fact]
+        public async Task CoursePage_ShowsTheScheduleTheMonthlyPriceAndTheExtraHoursNote()
+        {
+            using var app = new WebApp();
+            var (languageId, _, _) = await FirstFrenchChoiceAsync(app);
+
+            var html = await (await app.NewBrowser().GetAsync($"/Tutor/ByLanguage/{languageId}")).Content.ReadAsStringAsync();
+
+            Assert.Contains("1 hour a week", html);
+            Assert.Contains("Monthly price", html);
+            Assert.Contains("as many hours a week as you like", html);
+            Assert.Contains("data-price=\"250.00\"", html);   // the seeded Business course
+        }
+
+        [Fact]
         public async Task HomePage_ListsTheSeededLanguages()
         {
             using var app = new WebApp();
