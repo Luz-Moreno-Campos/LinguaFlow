@@ -26,12 +26,10 @@
 <div class="container pb-5">
 
     <section class="lf-hero">
-        <p class="lf-eyebrow mb-2">One-on-one language courses</p>
-        <h1 class="mb-3">Learn a language with a tutor who is all yours</h1>
-        <p class="lead mb-0">Choose a language, pick a tutor and enroll in the course that fits what you need: business, travel, academic and more.</p>
+        <h1 class="mb-3">Welcome to LinguaFlow!</h1>
+        <h2 class="h4 mb-4">One-on-one courses tailored to your needs</h2>
+        <h3 class="h5 mb-0">Select a Language, choose a Tutor and enroll in the course of your choice!</h3>
     </section>
-
-    <h2 class="h4 text-center mb-4">Which language would you like to learn?</h2>
 
     <div class="row g-4 justify-content-center">
         @foreach (var lang in Model)
@@ -49,7 +47,7 @@
                        asp-action="ByLanguage"
                        asp-route-id="@lang.Id"
                        class="btn btn-primary mt-auto w-100">
-                        Explore tutors
+                        Explore Tutors
                     </a>
 
                 </div>
