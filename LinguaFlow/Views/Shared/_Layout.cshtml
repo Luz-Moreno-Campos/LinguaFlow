@@ -70,6 +70,15 @@
     </header>
     <main role="main" id="main" class="flex-grow-1">
         <div class="container mt-4">
+            @{
+                var isHome = ViewContext.RouteData.Values["controller"]?.ToString() == "Home"
+                    && ViewContext.RouteData.Values["action"]?.ToString() == "Index";
+            }
+            @if (!isHome)
+            {
+                <a href="@Url.Action("Index", "Home")" class="btn btn-outline-secondary btn-sm mb-3" data-lf-back>&larr; Back</a>
+            }
+
             @RenderBody()
         </div>
     </main>

@@ -52,6 +52,32 @@ namespace LinguaFlow.Tests
             return id;
         }
 
+        [Theory]
+        [InlineData("/Identity/Account/Login")]
+        [InlineData("/Home/Privacy")]
+        public async Task EveryPageExceptHome_HasABackButton(string url)
+        {
+            using var app = new WebApp();
+
+            var html = await (await app.NewBrowser().GetAsync(url)).Content.ReadAsStringAsync();
+
+            Assert.Contains("data-lf-back", html);
+        }
+
+        [Fact]
+        public async Task HomePage_HasNoBackButton_AndTheLoggedInPanelsHaveOne()
+        {
+            using var app = new WebApp();
+            var home = await (await app.NewBrowser().GetAsync("/")).Content.ReadAsStringAsync();
+            var admin = app.NewBrowser();
+            await admin.LogInAsync("admin@linguaflow.com", "AdminPassword123!");
+
+            var payments = await (await admin.GetAsync("/Admin/Payments")).Content.ReadAsStringAsync();
+
+            Assert.DoesNotContain("data-lf-back", home);
+            Assert.Contains("data-lf-back", payments);
+        }
+
         [Fact]
         public async Task HomePage_ListsTheSeededLanguages()
         {
