@@ -101,6 +101,47 @@ namespace Linguaflow.DAL.Migrations
                     b.ToTable("Enrollments");
                 });
 
+            modelBuilder.Entity("LinguaFlow.Models.EnrollmentStatusChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("EnrollmentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FromStatus")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnrollmentId");
+
+                    b.ToTable("EnrollmentStatusChanges");
+                });
+
             modelBuilder.Entity("LinguaFlow.Models.Language", b =>
                 {
                     b.Property<int>("Id")
@@ -529,6 +570,17 @@ namespace Linguaflow.DAL.Migrations
                     b.Navigation("Tutor");
                 });
 
+            modelBuilder.Entity("LinguaFlow.Models.EnrollmentStatusChange", b =>
+                {
+                    b.HasOne("LinguaFlow.Models.Enrollment", "Enrollment")
+                        .WithMany("StatusChanges")
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Enrollment");
+                });
+
             modelBuilder.Entity("LinguaFlow.Models.Payment", b =>
                 {
                     b.HasOne("LinguaFlow.Models.Enrollment", "Enrollment")
@@ -630,6 +682,8 @@ namespace Linguaflow.DAL.Migrations
                 {
                     b.Navigation("Payment")
                         .IsRequired();
+
+                    b.Navigation("StatusChanges");
 
                     b.Navigation("TutorFee")
                         .IsRequired();

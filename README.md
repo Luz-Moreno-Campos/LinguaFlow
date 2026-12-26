@@ -45,7 +45,7 @@ The solution is divided into four main projects:
 * **Payments page:** Lists every student payment and tutor fee. The admin records a payment as received (choosing E-transfer or Debit/credit card), which confirms the enrollment, and marks tutor fees as paid.
 * **Tutor Management:** Full CRUD functionality, detailed profile views, and filtering options by name and language.
 * **Student Management:** Full CRUD functionality, filtering options  and detailed views for registered students.
-* **Enrollment Oversight:** Comprehensive listing of all system enrollments with multi-criteria filtering (by Student, Tutor, Course, and Status). The admin can also set a status by hand.
+* **Enrollment Oversight:** Comprehensive listing of all system enrollments with multi-criteria filtering (by Student, Tutor, Course, and Status). The admin can also set a status by hand; this needs a written reason, and every manual change is logged (who, when, from and to, and the reason) and shown on the enrollment's details page.
 
 ### 🧑‍🏫 Tutor Role
 * **Registration:** An admin creates the tutor with an email. When that person registers with the same email, the account is linked to the tutor profile. The email cannot be changed once set.
@@ -140,6 +140,7 @@ The tests run the real repositories, services and the whole web application agai
 
 * **Enrollment rules:** creating the pending payment and tutor fee, duplicate and unknown course/tutor, enrolling again after cancelling, students cancelling only their own enrollments, valid statuses only.
 * **Payments:** the tax breakdown and rounding, marking payments and tutor fees as paid, the admin confirming the enrollment, the dashboard totals, and students being unable to use the admin payment pages.
+* **Status overrides:** the reason is required and each change is logged.
 * **Emails:** the confirmation email and link, the payment and confirmation emails, and the development file delivery.
 * **Card payments:** the Stripe signature check (using signatures built the way Stripe builds them), wrong amount or currency refused, a repeated notification doing nothing. The tests never call Stripe.
 * **Tutor accounts:** linking by email, the tutor panel, and a tutor never seeing another tutor's data.

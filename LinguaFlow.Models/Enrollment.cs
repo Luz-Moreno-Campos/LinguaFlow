@@ -28,5 +28,7 @@ namespace LinguaFlow.Models
         public Payment Payment { get; set; }
         public TutorFee TutorFee { get; set; }
 
+        public ICollection<EnrollmentStatusChange> StatusChanges { get; set; } = new List<EnrollmentStatusChange>();
+
     }
 }

@@ -25,6 +25,7 @@ namespace Linguaflow.DAL
         public DbSet<Enrollment> Enrollments { get; set; }
         public DbSet<TutorFee> TutorFees { get; set; }
         public DbSet<Payment> Payments { get; set; }
+        public DbSet<EnrollmentStatusChange> EnrollmentStatusChanges { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -157,6 +158,18 @@ namespace Linguaflow.DAL
             modelBuilder.Entity<TutorFee>()
                 .Property(tf => tf.PaidAt);
               
+
+            // Status changes made by hand by the admin
+            modelBuilder.Entity<EnrollmentStatusChange>().HasKey(c => c.Id);
+            modelBuilder.Entity<EnrollmentStatusChange>().Property(c => c.FromStatus).IsRequired().HasMaxLength(50);
+            modelBuilder.Entity<EnrollmentStatusChange>().Property(c => c.ToStatus).IsRequired().HasMaxLength(50);
+            modelBuilder.Entity<EnrollmentStatusChange>().Property(c => c.Reason).IsRequired().HasMaxLength(500);
+            modelBuilder.Entity<EnrollmentStatusChange>().Property(c => c.ChangedBy).IsRequired().HasMaxLength(256);
+            modelBuilder.Entity<EnrollmentStatusChange>()
+                .HasOne(c => c.Enrollment)
+                .WithMany(e => e.StatusChanges)
+                .HasForeignKey(c => c.EnrollmentId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             // Payment
             modelBuilder.Entity<Payment>()

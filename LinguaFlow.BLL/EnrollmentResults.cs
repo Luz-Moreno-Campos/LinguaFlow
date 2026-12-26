@@ -40,6 +40,19 @@ namespace LinguaFlow.BLL
         NotPending
     }
 
+    public enum StatusChangeOutcome
+    {
+        Updated,
+        NotFound,
+        InvalidStatus,
+
+        /// <summary>The reason is empty or longer than the allowed length.</summary>
+        ReasonRequired,
+
+        /// <summary>The enrollment already has that status.</summary>
+        Unchanged
+    }
+
     public enum MarkPaidOutcome
     {
         Updated,

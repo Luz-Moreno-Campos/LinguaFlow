@@ -155,7 +155,17 @@ namespace LinguaFlowUI.Controllers
                 EnrollmentDate = e.EnrollmentDate,
                 Status = e.Status,
                 Payment = e.Payment?.Amount ?? 0,
-                TutorFee = e.TutorFee?.FeeAmount ?? 0
+                TutorFee = e.TutorFee?.FeeAmount ?? 0,
+                History = e.StatusChanges
+                    .OrderByDescending(c => c.ChangedAt)
+                    .Select(c => new StatusChangeViewModel
+                    {
+                        ChangedAt = c.ChangedAt,
+                        ChangedBy = c.ChangedBy,
+                        FromStatus = c.FromStatus,
+                        ToStatus = c.ToStatus,
+                        Reason = c.Reason
+                    }).ToList()
             };
 
             return View(vm);
@@ -163,15 +173,24 @@ namespace LinguaFlowUI.Controllers
 
         [Authorize(Roles = "Admin")]
         [HttpPost]
-        public IActionResult UpdateStatus(int id, string status)
+        public IActionResult UpdateStatus(int id, string status, string reason)
         {
-            if (_enrollmentService.UpdateStatus(id, status))
+            switch (_enrollmentService.ChangeStatusByAdmin(id, status, reason, User.Identity?.Name ?? string.Empty))
             {
-                TempData["SuccessMessage"] = "Status updated successfully.";
-            }
-            else
-            {
-                TempData["ErrorMessage"] = "The status could not be updated.";
+                case StatusChangeOutcome.Updated:
+                    TempData["SuccessMessage"] = "Status updated and the change was logged.";
+                    break;
+                case StatusChangeOutcome.NotFound:
+                    return NotFound();
+                case StatusChangeOutcome.ReasonRequired:
+                    TempData["ErrorMessage"] = $"Write the reason for the change (up to {EnrollmentService.MaxReasonLength} characters).";
+                    break;
+                case StatusChangeOutcome.Unchanged:
+                    TempData["ErrorMessage"] = "The enrollment already has that status.";
+                    break;
+                default:
+                    TempData["ErrorMessage"] = "The status could not be updated.";
+                    break;
             }
 
             return RedirectToAction("Index");

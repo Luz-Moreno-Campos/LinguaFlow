@@ -84,13 +84,15 @@
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@e.Id" />
 
-                                <select name="status" class="form-select form-select-sm">
-                                    <option value="PendingConfirmation" selected="@(e.Status == "PendingConfirmation")">Pending Confirmation</option>
-                                    <option value="Confirmed" selected="@(e.Status == "Confirmed")">Confirmed</option>
-                                    <option value="Active" selected="@(e.Status == "Active")">Active</option>
-                                    <option value="Completed" selected="@(e.Status == "Completed")">Completed</option>
-                                    <option value="Cancelled" selected="@(e.Status == "Cancelled")">Cancelled</option>
+                                <select name="status" class="form-select form-select-sm" aria-label="New status">
+                                    @foreach (var status in LinguaFlow.Models.EnrollmentStatus.All)
+                                    {
+                                        <option value="@status" selected="@(e.Status == status)">@status</option>
+                                    }
                                 </select>
+
+                                <input type="text" name="reason" class="form-control form-control-sm" required maxlength="500"
+                                       placeholder="Reason (required)" aria-label="Reason for the change" />
 
                                 <button type="submit" class="btn btn-primary btn-sm">Save</button>
                             </form>

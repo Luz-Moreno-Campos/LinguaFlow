@@ -200,35 +200,102 @@ namespace LinguaFlow.Tests
         [InlineData(EnrollmentStatus.Confirmed)]
         [InlineData(EnrollmentStatus.Active)]
         [InlineData(EnrollmentStatus.Cancelled)]
-        [InlineData(EnrollmentStatus.PendingConfirmation)]
-        public void UpdateStatus_AcceptsEveryValidStatus(string status)
+        public void ChangeStatusByAdmin_AcceptsEveryValidStatus_AndLogsIt(string status)
         {
             using var db = new TestDatabase();
             var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
 
-            Assert.True(db.Enrollments.UpdateStatus(enrollment.Id, status));
-            Assert.Equal(status, db.Enrollments.GetById(enrollment.Id).Status);
+            var outcome = db.Enrollments.ChangeStatusByAdmin(enrollment.Id, status, "  Student paid in person  ", "admin@linguaflow.com");
+
+            Assert.Equal(StatusChangeOutcome.Updated, outcome);
+            var saved = db.Enrollments.GetById(enrollment.Id);
+            Assert.Equal(status, saved.Status);
+            var log = Assert.Single(saved.StatusChanges);
+            Assert.Equal(EnrollmentStatus.PendingConfirmation, log.FromStatus);
+            Assert.Equal(status, log.ToStatus);
+            Assert.Equal("Student paid in person", log.Reason);
+            Assert.Equal("admin@linguaflow.com", log.ChangedBy);
+            Assert.True(log.ChangedAt > DateTime.UtcNow.AddMinutes(-1));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        public void ChangeStatusByAdmin_WithoutAReason_ChangesNothingAndLogsNothing(string? reason)
+        {
+            using var db = new TestDatabase();
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+
+            var outcome = db.Enrollments.ChangeStatusByAdmin(enrollment.Id, EnrollmentStatus.Confirmed, reason, "admin@linguaflow.com");
+
+            Assert.Equal(StatusChangeOutcome.ReasonRequired, outcome);
+            var saved = db.Enrollments.GetById(enrollment.Id);
+            Assert.Equal(EnrollmentStatus.PendingConfirmation, saved.Status);
+            Assert.Empty(saved.StatusChanges);
+        }
+
+        [Fact]
+        public void ChangeStatusByAdmin_ATooLongReason_IsRefused()
+        {
+            using var db = new TestDatabase();
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+
+            var outcome = db.Enrollments.ChangeStatusByAdmin(
+                enrollment.Id, EnrollmentStatus.Confirmed, new string('x', EnrollmentService.MaxReasonLength + 1), "a@b.com");
+
+            Assert.Equal(StatusChangeOutcome.ReasonRequired, outcome);
         }
 
         [Theory]
         [InlineData("Hacked")]
         [InlineData("")]
         [InlineData("confirmed")]
-        public void UpdateStatus_RejectsInvalidStatusesAndKeepsTheOldOne(string status)
+        public void ChangeStatusByAdmin_RejectsInvalidStatusesAndKeepsTheOldOne(string status)
         {
             using var db = new TestDatabase();
             var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
 
-            Assert.False(db.Enrollments.UpdateStatus(enrollment.Id, status));
-            Assert.Equal(EnrollmentStatus.PendingConfirmation, db.Enrollments.GetById(enrollment.Id).Status);
+            Assert.Equal(StatusChangeOutcome.InvalidStatus, db.Enrollments.ChangeStatusByAdmin(enrollment.Id, status, "why", "a@b.com"));
+            var saved = db.Enrollments.GetById(enrollment.Id);
+            Assert.Equal(EnrollmentStatus.PendingConfirmation, saved.Status);
+            Assert.Empty(saved.StatusChanges);
         }
 
         [Fact]
-        public void UpdateStatus_UnknownEnrollment_ReturnsFalse()
+        public void ChangeStatusByAdmin_SameStatus_IsUnchangedAndNotLogged()
+        {
+            using var db = new TestDatabase();
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+
+            var outcome = db.Enrollments.ChangeStatusByAdmin(enrollment.Id, EnrollmentStatus.PendingConfirmation, "why", "a@b.com");
+
+            Assert.Equal(StatusChangeOutcome.Unchanged, outcome);
+            Assert.Empty(db.Enrollments.GetById(enrollment.Id).StatusChanges);
+        }
+
+        [Fact]
+        public void ChangeStatusByAdmin_UnknownEnrollment_IsNotFound()
         {
             using var db = new TestDatabase();
 
-            Assert.False(db.Enrollments.UpdateStatus(9999, EnrollmentStatus.Confirmed));
+            Assert.Equal(StatusChangeOutcome.NotFound,
+                db.Enrollments.ChangeStatusByAdmin(9999, EnrollmentStatus.Confirmed, "why", "a@b.com"));
+        }
+
+        [Fact]
+        public void ChangeStatusByAdmin_KeepsTheWholeHistoryInOrder()
+        {
+            using var db = new TestDatabase();
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+
+            db.Enrollments.ChangeStatusByAdmin(enrollment.Id, EnrollmentStatus.Confirmed, "paid in person", "a@b.com");
+            db.Enrollments.ChangeStatusByAdmin(enrollment.Id, EnrollmentStatus.Cancelled, "student moved away", "c@d.com");
+
+            var log = db.Enrollments.GetById(enrollment.Id).StatusChanges.OrderBy(c => c.Id).ToList();
+            Assert.Equal(new[] { "paid in person", "student moved away" }, log.Select(c => c.Reason));
+            Assert.Equal(new[] { "a@b.com", "c@d.com" }, log.Select(c => c.ChangedBy));
+            Assert.Equal(EnrollmentStatus.Cancelled, db.Enrollments.GetById(enrollment.Id).Status);
         }
 
         [Fact]

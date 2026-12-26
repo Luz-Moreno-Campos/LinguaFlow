@@ -71,6 +71,7 @@ namespace Linguaflow.DAL
                 .Include(e => e.Course)
                 .Include(e => e.Payment)
                 .Include(e => e.TutorFee) 
+                .Include(e => e.StatusChanges)
                 .FirstOrDefault(e => e.Id == id);
         }
 
@@ -85,6 +86,32 @@ namespace Linguaflow.DAL
             }
 
             enrollment.Status = status;
+            _context.SaveChanges();
+
+            return true;
+        }
+
+        /// <summary>Changes the status and writes the log entry in one save, so one never exists without the other.</summary>
+        public bool ChangeStatus(int id, string newStatus, string reason, string changedBy, DateTime now)
+        {
+            var enrollment = _context.Enrollments.Find(id);
+
+            if (enrollment == null)
+            {
+                return false;
+            }
+
+            _context.EnrollmentStatusChanges.Add(new EnrollmentStatusChange
+            {
+                EnrollmentId = id,
+                FromStatus = enrollment.Status,
+                ToStatus = newStatus,
+                Reason = reason,
+                ChangedBy = changedBy,
+                ChangedAt = now
+            });
+
+            enrollment.Status = newStatus;
             _context.SaveChanges();
 
             return true;

@@ -19,6 +19,17 @@ namespace LinguaFlow.Models.ViewModels
 
         public decimal Payment { get; set; }
         public decimal TutorFee { get; set; }
+
+        public List<StatusChangeViewModel> History { get; set; } = new();
+    }
+
+    public class StatusChangeViewModel
+    {
+        public DateTime ChangedAt { get; set; }
+        public string ChangedBy { get; set; } = string.Empty;
+        public string FromStatus { get; set; } = string.Empty;
+        public string ToStatus { get; set; } = string.Empty;
+        public string Reason { get; set; } = string.Empty;
     }
 }
 

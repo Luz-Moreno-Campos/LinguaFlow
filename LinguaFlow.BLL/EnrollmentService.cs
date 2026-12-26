@@ -135,15 +135,41 @@ namespace LinguaFlow.BLL
             return CancelOutcome.Updated;
         }
 
-        /// <summary>Sets any valid status (used by the admin). Returns false if the status is invalid or the enrollment does not exist.</summary>
-        public bool UpdateStatus(int id, string status)
+        public const int MaxReasonLength = 500;
+
+        /// <summary>
+        /// The admin sets a status by hand (an override). A reason is required and every change is logged
+        /// with the admin's login and the time.
+        /// </summary>
+        public StatusChangeOutcome ChangeStatusByAdmin(int id, string status, string? reason, string adminEmail)
         {
             if (!EnrollmentStatus.IsValid(status))
             {
-                return false;
+                return StatusChangeOutcome.InvalidStatus;
             }
 
-            return _enrollmentRepo.UpdateStatus(id, status);
+            var trimmed = reason?.Trim();
+
+            if (string.IsNullOrEmpty(trimmed) || trimmed.Length > MaxReasonLength)
+            {
+                return StatusChangeOutcome.ReasonRequired;
+            }
+
+            var current = _enrollmentRepo.GetById(id);
+
+            if (current == null)
+            {
+                return StatusChangeOutcome.NotFound;
+            }
+
+            if (current.Status == status)
+            {
+                return StatusChangeOutcome.Unchanged;
+            }
+
+            _enrollmentRepo.ChangeStatus(id, status, trimmed, adminEmail, DateTime.UtcNow);
+
+            return StatusChangeOutcome.Updated;
         }
 
         public bool IsEnrolled(int studentId, int courseId, int tutorId)

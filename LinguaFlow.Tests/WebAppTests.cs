@@ -362,10 +362,50 @@ namespace LinguaFlow.Tests
             await admin.PostFormAsync("/Enrollment/UpdateStatus", new Dictionary<string, string>
             {
                 ["id"] = enrollmentId.ToString(),
-                ["status"] = "Hacked"
+                ["status"] = "Hacked",
+                ["reason"] = "test"
             }, await admin.GetTokenAsync("/Enrollment"));
 
             Assert.Equal(EnrollmentStatus.PendingConfirmation, (await EnrollmentsAsync(app)).Single().Status);
+        }
+
+        [Fact]
+        public async Task Admin_StatusOverride_NeedsAReason_AndShowsInTheEnrollmentHistory()
+        {
+            using var app = new WebApp();
+            await app.CreateStudentAsync(StudentEmail, StudentPassword);
+            var (languageId, tutorId, courseId) = await FirstFrenchChoiceAsync(app);
+            var student = app.NewBrowser();
+            await student.LogInAsync(StudentEmail, StudentPassword);
+            await student.PostFormAsync("/Enrollment/Enroll", new Dictionary<string, string>
+            {
+                ["tutorId"] = tutorId.ToString(),
+                ["courseId"] = courseId.ToString()
+            }, await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
+            var enrollmentId = (await EnrollmentsAsync(app)).Single().Id;
+            var admin = app.NewBrowser();
+            await admin.LogInAsync("admin@linguaflow.com", "AdminPassword123!");
+            var token = await admin.GetTokenAsync("/Enrollment");
+
+            await admin.PostFormAsync("/Enrollment/UpdateStatus", new Dictionary<string, string>
+            {
+                ["id"] = enrollmentId.ToString(),
+                ["status"] = "Confirmed",
+                ["reason"] = ""
+            }, token);
+            Assert.Equal(EnrollmentStatus.PendingConfirmation, (await EnrollmentsAsync(app)).Single().Status);
+
+            await admin.PostFormAsync("/Enrollment/UpdateStatus", new Dictionary<string, string>
+            {
+                ["id"] = enrollmentId.ToString(),
+                ["status"] = "Confirmed",
+                ["reason"] = "Paid cash at the school desk"
+            }, token);
+
+            Assert.Equal(EnrollmentStatus.Confirmed, (await EnrollmentsAsync(app)).Single().Status);
+            var details = await (await admin.GetAsync($"/Enrollment/Details/{enrollmentId}")).Content.ReadAsStringAsync();
+            Assert.Contains("Paid cash at the school desk", details);
+            Assert.Contains("admin@linguaflow.com", details);
         }
 
         [Fact]
