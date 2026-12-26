@@ -77,7 +77,7 @@ namespace LinguaFlow.Tests
                 new[] { "English", "Spanish", "French", "German", "Italian" },
                 await context.Languages.OrderBy(l => l.Id).Select(l => l.Name).ToListAsync());
             Assert.Equal(4, await context.Courses.CountAsync());
-            Assert.Equal(2, await context.Tutors.CountAsync());
+            Assert.Equal(10, await context.Tutors.CountAsync());
 
             var admin = await users.FindByEmailAsync("admin@linguaflow.com");
             Assert.NotNull(admin);
@@ -196,8 +196,58 @@ namespace LinguaFlow.Tests
             Assert.Equal(3, await context.Roles.CountAsync());
             Assert.Equal(5, await context.Languages.CountAsync());
             Assert.Equal(4, await context.Courses.CountAsync());
-            Assert.Equal(2, await context.Tutors.CountAsync());
+            Assert.Equal(10, await context.Tutors.CountAsync());
             Assert.Equal(1, await context.Students.CountAsync());
+        }
+
+        [Fact]
+        public async Task Development_GivesEveryLanguageTwoSampleTutors_WithUniqueEmails()
+        {
+            using var connection = OpenConnection();
+            using var provider = BuildServices(connection, Environments.Development);
+
+            await InitializeAsync(provider);
+
+            using var scope = provider.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<LinguaFlowContext>();
+            var perLanguage = await context.Tutors.GroupBy(t => t.LanguageId).Select(g => g.Count()).ToListAsync();
+            Assert.Equal(5, perLanguage.Count);
+            Assert.All(perLanguage, count => Assert.Equal(2, count));
+            var emails = await context.Tutors.Select(t => t.Email).ToListAsync();
+            Assert.Equal(emails.Count, emails.Distinct().Count());
+        }
+
+        [Fact]
+        public async Task Development_AddsSampleTutorsToAnOlderDatabaseOnlyWhereALanguageHasNone()
+        {
+            using var connection = OpenConnection();
+            using var provider = BuildServices(connection, Environments.Development);
+            await InitializeAsync(provider);
+            using (var scope = provider.CreateScope())
+            {
+                // An older database: only the French tutors, and the admin added their own Spanish tutor.
+                var context = scope.ServiceProvider.GetRequiredService<LinguaFlowContext>();
+                var spanish = await context.Languages.SingleAsync(l => l.Name == "Spanish");
+                context.Tutors.RemoveRange(context.Tutors.Where(t => t.Language.Name != "French"));
+                await context.SaveChangesAsync();
+                context.Tutors.Add(new LinguaFlow.Models.Tutor
+                {
+                    FirstName = "Sofia", LastName = "Admin", Email = "sofia@school.example",
+                    Bio = "Added by the admin", Availability = "Mondays", LanguageId = spanish.Id
+                });
+                await context.SaveChangesAsync();
+            }
+
+            await InitializeAsync(provider);
+
+            using var check = provider.CreateScope();
+            var db = check.ServiceProvider.GetRequiredService<LinguaFlowContext>();
+            var counts = await db.Tutors.GroupBy(t => t.Language.Name).ToDictionaryAsync(g => g.Key, g => g.Count());
+            Assert.Equal(2, counts["French"]);
+            Assert.Equal(1, counts["Spanish"]);   // untouched: it already had a tutor
+            Assert.Equal(2, counts["English"]);
+            Assert.Equal(2, counts["German"]);
+            Assert.Equal(2, counts["Italian"]);
         }
 
         [Fact]
