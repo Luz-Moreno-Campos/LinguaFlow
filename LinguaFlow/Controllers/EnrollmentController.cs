@@ -12,13 +12,16 @@ namespace LinguaFlowUI.Controllers
         private readonly CourseService _courseService;
         private readonly StudentService _studentService;
         private readonly TutorService _tutorService;
+        private readonly NotificationService _notifications;
 
         public EnrollmentController(
             EnrollmentService enrollmentService,
             CourseService courseService,
             StudentService studentService,
-            TutorService tutorService)
+            TutorService tutorService,
+            NotificationService notifications)
         {
+            _notifications = notifications;
             _enrollmentService = enrollmentService;
             _courseService = courseService;
             _studentService = studentService;
@@ -78,7 +81,7 @@ namespace LinguaFlowUI.Controllers
 
         [Authorize(Roles = "Student")]
         [HttpPost]
-        public IActionResult Enroll(int tutorId, int courseId)
+        public async Task<IActionResult> Enroll(int tutorId, int courseId)
         {
             var tutor = _tutorService.GetById(tutorId);
 
@@ -104,6 +107,7 @@ namespace LinguaFlowUI.Controllers
             switch (result.Error)
             {
                 case EnrollmentError.None:
+                    await _notifications.SendEnrollmentRequestedAsync(result.Enrollment!.Id);
                     return RedirectToAction("Success", new { tutorId, courseId });
 
                 case EnrollmentError.AlreadyEnrolled:

@@ -11,12 +11,15 @@ namespace LinguaFlowUI.Controllers
         private readonly AdminService _adminService;
         private readonly PaymentService _paymentService;
         private readonly TutorFeeService _tutorFeeService;
+        private readonly NotificationService _notifications;
 
         public AdminController(
             AdminService adminService,
             PaymentService paymentService,
-            TutorFeeService tutorFeeService)
+            TutorFeeService tutorFeeService,
+            NotificationService notifications)
         {
+            _notifications = notifications;
             _adminService = adminService;
             _paymentService = paymentService;
             _tutorFeeService = tutorFeeService;
@@ -62,7 +65,7 @@ namespace LinguaFlowUI.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult MarkPaymentPaid(int id, string method)
+        public async Task<IActionResult> MarkPaymentPaid(int id, string method)
         {
             switch (_paymentService.MarkAsPaid(id, method))
             {
@@ -75,7 +78,8 @@ namespace LinguaFlowUI.Controllers
                     TempData["ErrorMessage"] = "Choose how the payment was made.";
                     break;
                 default:
-                    TempData["SuccessMessage"] = "Payment marked as received.";
+                    TempData["SuccessMessage"] = "Payment marked as received and the enrollment confirmed.";
+                    await _notifications.SendPaymentReceivedAsync(_paymentService.GetEnrollmentId(id));
                     break;
             }
 

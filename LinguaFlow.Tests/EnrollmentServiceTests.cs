@@ -111,7 +111,7 @@ namespace LinguaFlow.Tests
         {
             using var db = new TestDatabase();
             var first = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
-            db.Enrollments.RespondToEnrollment(db.Ana.Id, first.Enrollment!.Id, accept: false);
+            db.Enrollments.CancelByStudent(db.Ana.Id, first.Enrollment!.Id);
 
             var again = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
 
@@ -138,77 +138,62 @@ namespace LinguaFlow.Tests
         }
 
         [Fact]
-        public void RespondToEnrollment_StudentConfirmsOwnPendingEnrollment()
-        {
-            using var db = new TestDatabase();
-            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
-            db.Payments.MarkAsPaid(enrollment.Payment.Id, "Cash");
-
-            var outcome = db.Enrollments.RespondToEnrollment(db.Ana.Id, enrollment.Id, accept: true);
-
-            Assert.Equal(RespondOutcome.Updated, outcome);
-            Assert.Equal(EnrollmentStatus.Confirmed, db.Enrollments.GetById(enrollment.Id).Status);
-        }
-
-        [Fact]
-        public void RespondToEnrollment_StudentCancelsOwnPendingEnrollment()
+        public void CancelByStudent_StudentCancelsOwnPendingEnrollment()
         {
             using var db = new TestDatabase();
             var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
 
-            var outcome = db.Enrollments.RespondToEnrollment(db.Ana.Id, enrollment.Id, accept: false);
+            var outcome = db.Enrollments.CancelByStudent(db.Ana.Id, enrollment.Id);
 
-            Assert.Equal(RespondOutcome.Updated, outcome);
+            Assert.Equal(CancelOutcome.Updated, outcome);
             Assert.Equal(EnrollmentStatus.Cancelled, db.Enrollments.GetById(enrollment.Id).Status);
         }
 
         [Fact]
-        public void RespondToEnrollment_AnotherStudentsEnrollment_IsNotFoundAndUnchanged()
+        public void CancelByStudent_AnotherStudentsEnrollment_IsNotFoundAndUnchanged()
         {
             using var db = new TestDatabase();
             var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
 
-            var outcome = db.Enrollments.RespondToEnrollment(db.Ben.Id, enrollment.Id, accept: false);
+            var outcome = db.Enrollments.CancelByStudent(db.Ben.Id, enrollment.Id);
 
-            Assert.Equal(RespondOutcome.NotFound, outcome);
+            Assert.Equal(CancelOutcome.NotFound, outcome);
             Assert.Equal(EnrollmentStatus.PendingConfirmation, db.Enrollments.GetById(enrollment.Id).Status);
         }
 
         [Fact]
-        public void RespondToEnrollment_UnknownEnrollment_IsNotFound()
+        public void CancelByStudent_UnknownEnrollment_IsNotFound()
         {
             using var db = new TestDatabase();
 
-            Assert.Equal(RespondOutcome.NotFound, db.Enrollments.RespondToEnrollment(db.Ana.Id, 9999, accept: true));
+            Assert.Equal(CancelOutcome.NotFound, db.Enrollments.CancelByStudent(db.Ana.Id, 9999));
         }
 
         [Fact]
-        public void RespondToEnrollment_AlreadyConfirmed_IsNotPending()
+        public void CancelByStudent_AlreadyConfirmed_IsNotPending()
         {
             using var db = new TestDatabase();
             var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
-            db.Payments.MarkAsPaid(enrollment.Payment.Id, "Cash");
-            db.Enrollments.RespondToEnrollment(db.Ana.Id, enrollment.Id, accept: true);
+            db.Payments.MarkAsPaid(enrollment.Payment.Id, "E-transfer");
 
-            // A confirmed enrollment cannot be cancelled again by replaying the request.
-            var outcome = db.Enrollments.RespondToEnrollment(db.Ana.Id, enrollment.Id, accept: false);
+            // The admin recorded the payment, so the enrollment is confirmed and the student cannot cancel it here.
+            var outcome = db.Enrollments.CancelByStudent(db.Ana.Id, enrollment.Id);
 
-            Assert.Equal(RespondOutcome.NotPending, outcome);
+            Assert.Equal(CancelOutcome.NotPending, outcome);
             Assert.Equal(EnrollmentStatus.Confirmed, db.Enrollments.GetById(enrollment.Id).Status);
         }
 
         [Fact]
-        public void RespondToEnrollment_OldPendingTextWithASpace_IsStillPending()
+        public void CancelByStudent_OldPendingTextWithASpace_IsStillPending()
         {
             using var db = new TestDatabase();
             var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
             db.Context.Enrollments.Find(enrollment.Id)!.Status = "Pending Confirmation";
             db.Context.SaveChanges();
-            db.Payments.MarkAsPaid(enrollment.Payment.Id, "Cash");
 
-            var outcome = db.Enrollments.RespondToEnrollment(db.Ana.Id, enrollment.Id, accept: true);
+            var outcome = db.Enrollments.CancelByStudent(db.Ana.Id, enrollment.Id);
 
-            Assert.Equal(RespondOutcome.Updated, outcome);
+            Assert.Equal(CancelOutcome.Updated, outcome);
         }
 
         [Theory]

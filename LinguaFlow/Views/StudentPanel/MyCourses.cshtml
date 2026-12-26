@@ -54,19 +54,8 @@
                             {
                                 <div class="d-flex gap-2">
                                   
-                                    <form asp-controller="StudentPanel" asp-action="ConfirmEnrollment" method="post">
+                                    <form asp-controller="StudentPanel" asp-action="CancelEnrollment" method="post">
                                         <input type="hidden" name="enrollmentId" value="@c.EnrollmentId" />
-                                        <input type="hidden" name="accept" value="true" />
-                                        <button type="submit" class="btn btn-success btn-sm fw-semibold"
-                                                disabled="@(!c.PaymentReceived)"
-                                                title="@(c.PaymentReceived ? "" : "Available once we receive your payment")">
-                                            Confirm
-                                        </button>
-                                    </form>
-
-                                    <form asp-controller="StudentPanel" asp-action="ConfirmEnrollment" method="post">
-                                        <input type="hidden" name="enrollmentId" value="@c.EnrollmentId" />
-                                        <input type="hidden" name="accept" value="false" />
                                         <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">
                                             Cancel
                                         </button>

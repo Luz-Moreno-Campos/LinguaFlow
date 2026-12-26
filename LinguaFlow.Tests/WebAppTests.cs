@@ -287,37 +287,6 @@ namespace LinguaFlow.Tests
         }
 
         [Fact]
-        public async Task Student_CanConfirmTheirOwnEnrollment()
-        {
-            using var app = new WebApp();
-            await app.CreateStudentAsync(StudentEmail, StudentPassword);
-            var (languageId, tutorId, courseId) = await FirstFrenchChoiceAsync(app);
-            var browser = app.NewBrowser();
-            await browser.LogInAsync(StudentEmail, StudentPassword);
-            await browser.PostFormAsync("/Enrollment/Enroll", new Dictionary<string, string>
-            {
-                ["tutorId"] = tutorId.ToString(),
-                ["courseId"] = courseId.ToString()
-            }, await browser.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
-            var enrollmentId = (await EnrollmentsAsync(app)).Single().Id;
-            await app.WithServicesAsync(async services =>
-            {
-                var context = services.GetRequiredService<LinguaFlowContext>();
-                (await context.Payments.SingleAsync()).Status = PaymentStatus.Paid;
-                await context.SaveChangesAsync();
-            });
-
-            var response = await browser.PostFormAsync("/StudentPanel/ConfirmEnrollment", new Dictionary<string, string>
-            {
-                ["enrollmentId"] = enrollmentId.ToString(),
-                ["accept"] = "true"
-            }, await browser.GetTokenAsync("/StudentPanel/MyCourses"));
-
-            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-            Assert.Equal(EnrollmentStatus.Confirmed, (await EnrollmentsAsync(app)).Single().Status);
-        }
-
-        [Fact]
         public async Task Student_CannotConfirmOrCancelAnotherStudentsEnrollment()
         {
             using var app = new WebApp();
@@ -336,10 +305,9 @@ namespace LinguaFlow.Tests
 
             var pedro = app.NewBrowser();
             await pedro.LogInAsync("pedro@email.com", "Pedro-Pass-123!");
-            var response = await pedro.PostFormAsync("/StudentPanel/ConfirmEnrollment", new Dictionary<string, string>
+            var response = await pedro.PostFormAsync("/StudentPanel/CancelEnrollment", new Dictionary<string, string>
             {
                 ["enrollmentId"] = mariasEnrollmentId.ToString(),
-                ["accept"] = "false"
             }, await pedro.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
 
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);

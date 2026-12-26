@@ -7,9 +7,14 @@
 
         <p>You have successfully enrolled to our <strong>@Model.Course.Title</strong> course with <strong>@Model.Tutor.FirstName @Model.Tutor.LastName</strong>.</p>
 
-        <p>Your tutor will contact you via email to schedule a meeting. You will also receive an email with the details for your payment. </p>
+        <p>We emailed you the payment details: the total with taxes and how to pay by e-transfer or bank transfer.</p>
 
-        <p>After meeting your tutor, confirm your enrollment in the section "My Courses" in your panel, then make your payment and start enjoying your course!</p>
+        <ol>
+            <li>Make your payment.</li>
+            <li>Reply to that email with your receipt.</li>
+            <li>We confirm your enrollment and email you.</li>
+            <li>Your instructor contacts you within 24 hours to schedule your first lesson.</li>
+        </ol>
 
         <a asp-controller="StudentPanel" asp-action="MyCourses" class="btn btn-primary mt-3">Go to My Courses</a>
         <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary mt-3 ms-3">

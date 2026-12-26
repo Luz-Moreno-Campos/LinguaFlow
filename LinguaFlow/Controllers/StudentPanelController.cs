@@ -49,25 +49,21 @@ namespace LinguaFlowUI.Controllers
         }
 
         [HttpPost]
-        public IActionResult ConfirmEnrollment(int enrollmentId, bool accept)
+        public IActionResult CancelEnrollment(int enrollmentId)
         {
             var student = _studentService.GetByEmail(User.Identity?.Name ?? string.Empty);
 
             if (student == null)
                 return NotFound();
 
-            // Students can only answer their own enrollments.
-            switch (_enrollmentService.RespondToEnrollment(student.Id, enrollmentId, accept))
+            // Students can only cancel their own enrollments.
+            switch (_enrollmentService.CancelByStudent(student.Id, enrollmentId))
             {
-                case RespondOutcome.NotFound:
+                case CancelOutcome.NotFound:
                     return NotFound();
 
-                case RespondOutcome.NotPending:
-                    TempData["ErrorMessage"] = "This enrollment is not waiting for your answer.";
-                    break;
-
-                case RespondOutcome.PaymentRequired:
-                    TempData["ErrorMessage"] = "You can confirm once we have received your payment.";
+                case CancelOutcome.NotPending:
+                    TempData["ErrorMessage"] = "This enrollment can no longer be cancelled here.";
                     break;
             }
 

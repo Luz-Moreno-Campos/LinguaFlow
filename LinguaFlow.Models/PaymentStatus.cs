@@ -12,10 +12,8 @@ namespace LinguaFlow.Models
     {
         public static readonly IReadOnlyList<string> All = new[]
         {
-            "Cash",
             "E-transfer",
-            "Card",
-            "Other"
+            "Debit/credit card"
         };
 
         public static bool IsValid(string? method)

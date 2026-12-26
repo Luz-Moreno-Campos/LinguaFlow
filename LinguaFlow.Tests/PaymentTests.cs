@@ -1,7 +1,7 @@
 using System.Net;
 using Linguaflow.DAL;
-using LinguaFlow.BLL;
 using LinguaFlow.Models;
+using LinguaFlow.BLL;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -42,12 +42,12 @@ namespace LinguaFlow.Tests
         {
             using var db = new TestDatabase();
             var payment = NewEnrollment(db).Payment;
-            db.Payments.MarkAsPaid(payment.Id, "Cash");
+            db.Payments.MarkAsPaid(payment.Id, "E-transfer");
 
-            var outcome = db.Payments.MarkAsPaid(payment.Id, "Card");
+            var outcome = db.Payments.MarkAsPaid(payment.Id, "Debit/credit card");
 
             Assert.Equal(MarkPaidOutcome.AlreadyPaid, outcome);
-            Assert.Equal("Cash", db.Context.Payments.AsNoTracking().Single().Method);
+            Assert.Equal("E-transfer", db.Context.Payments.AsNoTracking().Single().Method);
         }
 
         [Fact]
@@ -67,7 +67,7 @@ namespace LinguaFlow.Tests
         {
             using var db = new TestDatabase();
 
-            Assert.Equal(MarkPaidOutcome.NotFound, db.Payments.MarkAsPaid(999, "Cash"));
+            Assert.Equal(MarkPaidOutcome.NotFound, db.Payments.MarkAsPaid(999, "E-transfer"));
         }
 
         [Fact]
@@ -93,7 +93,7 @@ namespace LinguaFlow.Tests
             db.Enrollments.Enroll(db.Ben.Id, db.Travel.Id, db.Claire.Id);
 
             var before = db.Admin.GetAdminHomeMetrics();
-            db.Payments.MarkAsPaid(first.Payment.Id, "Cash");
+            db.Payments.MarkAsPaid(first.Payment.Id, "E-transfer");
             db.TutorFees.MarkAsPaid(first.TutorFee.Id);
             var after = db.Admin.GetAdminHomeMetrics();
 
@@ -105,40 +105,33 @@ namespace LinguaFlow.Tests
         }
 
         [Fact]
-        public void Student_CannotConfirmBeforeThePaymentIsReceived()
+        public void MarkAsPaid_ConfirmsAnEnrollmentThatWasWaitingForPayment()
         {
             using var db = new TestDatabase();
             var enrollment = NewEnrollment(db);
-
-            var outcome = db.Enrollments.RespondToEnrollment(db.Ana.Id, enrollment.Id, accept: true);
-
-            Assert.Equal(RespondOutcome.PaymentRequired, outcome);
             Assert.Equal(EnrollmentStatus.PendingConfirmation, db.Enrollments.GetById(enrollment.Id).Status);
-        }
 
-        [Fact]
-        public void Student_CanConfirmAfterThePaymentIsReceived()
-        {
-            using var db = new TestDatabase();
-            var enrollment = NewEnrollment(db);
-            db.Payments.MarkAsPaid(enrollment.Payment.Id, "Card");
+            db.Payments.MarkAsPaid(enrollment.Payment.Id, "Debit/credit card");
 
-            var outcome = db.Enrollments.RespondToEnrollment(db.Ana.Id, enrollment.Id, accept: true);
-
-            Assert.Equal(RespondOutcome.Updated, outcome);
             Assert.Equal(EnrollmentStatus.Confirmed, db.Enrollments.GetById(enrollment.Id).Status);
         }
 
         [Fact]
-        public void Student_CanStillCancelBeforePaying()
+        public void MarkAsPaid_DoesNotBringACancelledEnrollmentBack()
         {
             using var db = new TestDatabase();
             var enrollment = NewEnrollment(db);
+            db.Enrollments.CancelByStudent(db.Ana.Id, enrollment.Id);
 
-            var outcome = db.Enrollments.RespondToEnrollment(db.Ana.Id, enrollment.Id, accept: false);
+            db.Payments.MarkAsPaid(enrollment.Payment.Id, "E-transfer");
 
-            Assert.Equal(RespondOutcome.Updated, outcome);
             Assert.Equal(EnrollmentStatus.Cancelled, db.Enrollments.GetById(enrollment.Id).Status);
+        }
+
+        [Fact]
+        public void PaymentMethods_AreETransferAndDebitCreditCardOnly()
+        {
+            Assert.Equal(new[] { "E-transfer", "Debit/credit card" }, PaymentMethods.All);
         }
 
         // ----- whole application -----
@@ -193,7 +186,7 @@ namespace LinguaFlow.Tests
             await admin.PostFormAsync("/Admin/MarkPaymentPaid", new Dictionary<string, string>
             {
                 ["id"] = paymentId.ToString(),
-                ["method"] = "Cash"
+                ["method"] = "E-transfer"
             }, token);
             await admin.PostFormAsync("/Admin/MarkFeePaid", new Dictionary<string, string>
             {
@@ -219,7 +212,7 @@ namespace LinguaFlow.Tests
             var payment = await student.PostFormAsync("/Admin/MarkPaymentPaid", new Dictionary<string, string>
             {
                 ["id"] = paymentId.ToString(),
-                ["method"] = "Cash"
+                ["method"] = "E-transfer"
             }, token);
             var fee = await student.PostFormAsync("/Admin/MarkFeePaid", new Dictionary<string, string>
             {
@@ -238,21 +231,83 @@ namespace LinguaFlow.Tests
         }
 
         [Fact]
-        public async Task Student_PostingConfirmBeforeTheAdminMarksPayment_StaysPending()
+        public async Task Enrolling_EmailsThePaymentDetailsToTheStudent_AndTellsTheTutor()
+        {
+            var (app, _, enrollmentId, _, _) = await EnrolledStudentAsync();
+            using var _app = app;
+
+            var toStudent = Assert.Single(app.SentEmails.All, e => e.To == StudentEmail);
+            Assert.Contains(NotificationService.ReferenceFor(enrollmentId), toStudent.Subject);
+            // 1 course price + GST + retail sales tax + total, the bank details, the reply instruction and the next steps.
+            Assert.Contains("GST (5%)", toStudent.HtmlBody);
+            Assert.Contains("Retail sales tax (7%)", toStudent.HtmlBody);
+            Assert.Contains("Total", toStudent.HtmlBody);
+            Assert.Contains("Account number", toStudent.HtmlBody);
+            Assert.Contains("Reply to this email with your payment receipt", toStudent.HtmlBody);
+            Assert.Contains("email confirming your enrollment", toStudent.HtmlBody);
+            Assert.Contains("within 24 hours", toStudent.HtmlBody);
+            Assert.Contains(app.SentEmails.All, e => e.To == "tutor@linguaflow.com" && e.Subject.StartsWith("New enrollment request"));
+        }
+
+        [Fact]
+        public async Task Admin_MarkingThePaymentConfirmsTheEnrollment_AndEmailsStudentAndTutor()
+        {
+            var (app, _, _, paymentId, _) = await EnrolledStudentAsync();
+            using var _app = app;
+            var admin = app.NewBrowser();
+            await admin.LogInAsync(AdminEmail, AdminPassword);
+
+            await admin.PostFormAsync("/Admin/MarkPaymentPaid", new Dictionary<string, string>
+            {
+                ["id"] = paymentId.ToString(),
+                ["method"] = "E-transfer"
+            }, await admin.GetTokenAsync("/Admin/Payments"));
+
+            await app.WithServicesAsync(async services =>
+            {
+                var context = services.GetRequiredService<LinguaFlowContext>();
+                Assert.Equal(EnrollmentStatus.Confirmed, (await context.Enrollments.SingleAsync()).Status);
+            });
+            var confirmed = Assert.Single(app.SentEmails.All, e => e.To == StudentEmail && e.Subject == "Your enrollment is confirmed");
+            Assert.Contains("within 24 hours", confirmed.HtmlBody);
+            Assert.Contains(app.SentEmails.All, e => e.To == "tutor@linguaflow.com" && e.Subject.StartsWith("Enrollment confirmed"));
+        }
+
+        [Fact]
+        public async Task Student_CanNoLongerConfirmAnEnrollment()
         {
             var (app, student, enrollmentId, _, _) = await EnrolledStudentAsync();
             using var _app = app;
 
-            await student.PostFormAsync("/StudentPanel/ConfirmEnrollment", new Dictionary<string, string>
+            var response = await student.PostFormAsync("/StudentPanel/ConfirmEnrollment", new Dictionary<string, string>
             {
                 ["enrollmentId"] = enrollmentId.ToString(),
                 ["accept"] = "true"
             }, await student.GetTokenAsync("/StudentPanel/MyCourses"));
 
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
             await app.WithServicesAsync(async services =>
             {
                 var context = services.GetRequiredService<LinguaFlowContext>();
                 Assert.Equal(EnrollmentStatus.PendingConfirmation, (await context.Enrollments.SingleAsync()).Status);
+            });
+        }
+
+        [Fact]
+        public async Task Student_CanCancelTheirPendingEnrollment()
+        {
+            var (app, student, enrollmentId, _, _) = await EnrolledStudentAsync();
+            using var _app = app;
+
+            await student.PostFormAsync("/StudentPanel/CancelEnrollment", new Dictionary<string, string>
+            {
+                ["enrollmentId"] = enrollmentId.ToString()
+            }, await student.GetTokenAsync("/StudentPanel/MyCourses"));
+
+            await app.WithServicesAsync(async services =>
+            {
+                var context = services.GetRequiredService<LinguaFlowContext>();
+                Assert.Equal(EnrollmentStatus.Cancelled, (await context.Enrollments.SingleAsync()).Status);
             });
         }
     }

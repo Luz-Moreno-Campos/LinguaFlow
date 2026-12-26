@@ -111,35 +111,28 @@ namespace LinguaFlow.BLL
         }
 
         /// <summary>
-        /// A student confirms or cancels one of their own enrollments that is waiting for an answer.
+        /// A student cancels one of their own enrollments that is still waiting for confirmation.
+        /// Confirming is done by the admin when the payment is received, never by the student.
         /// </summary>
-        public RespondOutcome RespondToEnrollment(int studentId, int enrollmentId, bool accept)
+        public CancelOutcome CancelByStudent(int studentId, int enrollmentId)
         {
             var enrollment = _enrollmentRepo.GetById(enrollmentId);
 
             // An enrollment of another student looks the same as one that does not exist.
             if (enrollment == null || enrollment.StudentId != studentId)
             {
-                return RespondOutcome.NotFound;
+                return CancelOutcome.NotFound;
             }
 
             if (enrollment.Status != EnrollmentStatus.PendingConfirmation
                 && enrollment.Status != LegacyPendingStatus)
             {
-                return RespondOutcome.NotPending;
+                return CancelOutcome.NotPending;
             }
 
-            // The student can always cancel, but can only confirm once the admin has received the payment.
-            if (accept && enrollment.Payment?.Status != PaymentStatus.Paid)
-            {
-                return RespondOutcome.PaymentRequired;
-            }
+            _enrollmentRepo.UpdateStatus(enrollmentId, EnrollmentStatus.Cancelled);
 
-            _enrollmentRepo.UpdateStatus(
-                enrollmentId,
-                accept ? EnrollmentStatus.Confirmed : EnrollmentStatus.Cancelled);
-
-            return RespondOutcome.Updated;
+            return CancelOutcome.Updated;
         }
 
         /// <summary>Sets any valid status (used by the admin). Returns false if the status is invalid or the enrollment does not exist.</summary>

@@ -29,7 +29,7 @@ namespace LinguaFlow.BLL
         }
     }
 
-    public enum RespondOutcome
+    public enum CancelOutcome
     {
         Updated,
 
@@ -37,10 +37,7 @@ namespace LinguaFlow.BLL
         NotFound,
 
         /// <summary>The enrollment is no longer waiting for the student's answer.</summary>
-        NotPending,
-
-        /// <summary>The student tried to confirm, but the admin has not marked the payment as received yet.</summary>
-        PaymentRequired
+        NotPending
     }
 
     public enum MarkPaidOutcome

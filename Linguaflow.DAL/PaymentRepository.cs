@@ -29,7 +29,9 @@ namespace Linguaflow.DAL
 
         public Payment? GetById(int id)
         {
-            return _context.Payments.Find(id);
+            return _context.Payments
+                .Include(p => p.Enrollment)
+                .FirstOrDefault(p => p.Id == id);
         }
 
         public void Save()
