@@ -125,6 +125,12 @@ namespace LinguaFlow.BLL
                 return RespondOutcome.NotPending;
             }
 
+            // The student can always cancel, but can only confirm once the admin has received the payment.
+            if (accept && enrollment.Payment?.Status != PaymentStatus.Paid)
+            {
+                return RespondOutcome.PaymentRequired;
+            }
+
             _enrollmentRepo.UpdateStatus(
                 enrollmentId,
                 accept ? EnrollmentStatus.Confirmed : EnrollmentStatus.Cancelled);

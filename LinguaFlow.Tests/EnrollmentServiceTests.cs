@@ -139,6 +139,7 @@ namespace LinguaFlow.Tests
         {
             using var db = new TestDatabase();
             var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            db.Payments.MarkAsPaid(enrollment.Payment.Id, "Cash");
 
             var outcome = db.Enrollments.RespondToEnrollment(db.Ana.Id, enrollment.Id, accept: true);
 
@@ -183,6 +184,7 @@ namespace LinguaFlow.Tests
         {
             using var db = new TestDatabase();
             var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            db.Payments.MarkAsPaid(enrollment.Payment.Id, "Cash");
             db.Enrollments.RespondToEnrollment(db.Ana.Id, enrollment.Id, accept: true);
 
             // A confirmed enrollment cannot be cancelled again by replaying the request.
@@ -199,6 +201,7 @@ namespace LinguaFlow.Tests
             var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
             db.Context.Enrollments.Find(enrollment.Id)!.Status = "Pending Confirmation";
             db.Context.SaveChanges();
+            db.Payments.MarkAsPaid(enrollment.Payment.Id, "Cash");
 
             var outcome = db.Enrollments.RespondToEnrollment(db.Ana.Id, enrollment.Id, accept: true);
 

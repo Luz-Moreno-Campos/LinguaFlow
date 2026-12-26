@@ -27,6 +27,27 @@ namespace Linguaflow.DAL
                 .ToList();
         }
 
+        public List<TutorFee> GetAll()
+        {
+            return _context.TutorFees
+                .Include(f => f.Tutor)
+                .Include(f => f.Enrollment).ThenInclude(e => e.Student)
+                .Include(f => f.Enrollment).ThenInclude(e => e.Course)
+                .OrderBy(f => f.Status == "Pending" ? 0 : 1)
+                .ThenByDescending(f => f.CreatedAt)
+                .ToList();
+        }
+
+        public TutorFee? GetById(int id)
+        {
+            return _context.TutorFees.Find(id);
+        }
+
+        public void Save()
+        {
+            _context.SaveChanges();
+        }
+
         public decimal SumPendingFees()
         {
             return _context.TutorFees

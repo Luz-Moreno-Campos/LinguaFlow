@@ -13,6 +13,8 @@ namespace LinguaFlow.Models.ViewModels
         public string TutorName { get; set; }
         public DateTime EnrollmentDate { get; set; }
         public string Status { get; set; }
+        public bool PaymentReceived { get; set; }
+        public decimal Amount { get; set; }
     }
 
 }

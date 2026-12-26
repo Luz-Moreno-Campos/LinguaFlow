@@ -22,6 +22,33 @@ namespace LinguaFlow.BLL
             return _tutorFeeRepository.GetByTutorId(tutorId);
         }
 
+        public List<TutorFee> GetAll()
+        {
+            return _tutorFeeRepository.GetAll();
+        }
+
+        /// <summary>The admin records that the tutor's fee was paid out.</summary>
+        public MarkPaidOutcome MarkAsPaid(int feeId)
+        {
+            var fee = _tutorFeeRepository.GetById(feeId);
+
+            if (fee == null)
+            {
+                return MarkPaidOutcome.NotFound;
+            }
+
+            if (fee.Status == PaymentStatus.Paid)
+            {
+                return MarkPaidOutcome.AlreadyPaid;
+            }
+
+            fee.Status = PaymentStatus.Paid;
+            fee.PaidAt = DateTime.UtcNow;
+            _tutorFeeRepository.Save();
+
+            return MarkPaidOutcome.Updated;
+        }
+
         public decimal GetPendingFeesTotal()
         {
             return _tutorFeeRepository.SumPendingFees();

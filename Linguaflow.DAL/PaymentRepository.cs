@@ -1,4 +1,6 @@
-﻿using System;
+﻿using LinguaFlow.Models;
+using Microsoft.EntityFrameworkCore;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -15,7 +17,26 @@ namespace Linguaflow.DAL
             _context = context;
         }
 
-     
+        public List<Payment> GetAll()
+        {
+            return _context.Payments
+                .Include(p => p.Enrollment).ThenInclude(e => e.Student)
+                .Include(p => p.Enrollment).ThenInclude(e => e.Course)
+                .OrderBy(p => p.Status == "Pending" ? 0 : 1)
+                .ThenByDescending(p => p.CreatedAt)
+                .ToList();
+        }
+
+        public Payment? GetById(int id)
+        {
+            return _context.Payments.Find(id);
+        }
+
+        public void Save()
+        {
+            _context.SaveChanges();
+        }
+
         public decimal SumPaidPayments()
         {
             return _context.Payments

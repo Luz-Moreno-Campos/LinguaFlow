@@ -24,6 +24,10 @@ namespace LinguaFlow.Tests
 
         public AdminService Admin { get; }
 
+        public PaymentService Payments { get; }
+
+        public TutorFeeService TutorFees { get; }
+
         public Language French { get; }
 
         public Language Spanish { get; }
@@ -60,9 +64,11 @@ namespace LinguaFlow.Tests
             Enrollments = new EnrollmentService(enrollmentRepository, courseRepository, tutorRepository);
             Students = new StudentService(studentRepository);
             Tutors = new TutorService(tutorRepository);
+            Payments = new PaymentService(new PaymentRepository(Context));
+            TutorFees = new TutorFeeService(new TutorFeeRepository(Context));
             Admin = new AdminService(
-                new PaymentService(new PaymentRepository(Context)),
-                new TutorFeeService(new TutorFeeRepository(Context)),
+                Payments,
+                TutorFees,
                 tutorRepository,
                 studentRepository,
                 enrollmentRepository);

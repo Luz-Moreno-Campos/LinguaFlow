@@ -15,6 +15,7 @@
                     <th>Tutor</th>
                     <th>Date</th>
                     <th>Status</th>
+                    <th>Payment</th>
                     <th style="width: 200px;">Actions</th>
                 </tr>
             </thead>
@@ -38,6 +39,17 @@
                             }
                         </td>
                         <td>
+                            @if (c.PaymentReceived)
+                            {
+                                <span class="badge bg-success">Received</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning text-dark">Waiting for payment</span>
+                            }
+                            <div class="small text-muted">$@c.Amount.ToString("N2")</div>
+                        </td>
+                        <td>
                             @if (c.Status == "PendingConfirmation" || c.Status == "Pending Confirmation" || c.Status == "Pending")
                             {
                                 <div class="d-flex gap-2">
@@ -45,7 +57,9 @@
                                     <form asp-controller="StudentPanel" asp-action="ConfirmEnrollment" method="post">
                                         <input type="hidden" name="enrollmentId" value="@c.EnrollmentId" />
                                         <input type="hidden" name="accept" value="true" />
-                                        <button type="submit" class="btn btn-success btn-sm fw-semibold">
+                                        <button type="submit" class="btn btn-success btn-sm fw-semibold"
+                                                disabled="@(!c.PaymentReceived)"
+                                                title="@(c.PaymentReceived ? "" : "Available once we receive your payment")">
                                             Confirm
                                         </button>
                                     </form>

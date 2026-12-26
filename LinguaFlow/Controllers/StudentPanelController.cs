@@ -1,4 +1,5 @@
 ﻿using LinguaFlow.BLL;
+using LinguaFlow.Models;
 using LinguaFlow.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -39,7 +40,9 @@ namespace LinguaFlowUI.Controllers
                 CourseTitle = e.Course.Title,
                 TutorName = e.Tutor.FirstName + " " + e.Tutor.LastName,
                 EnrollmentDate = e.EnrollmentDate,
-                Status = e.Status
+                Status = e.Status,
+                PaymentReceived = e.Payment?.Status == PaymentStatus.Paid,
+                Amount = e.Payment?.Amount ?? 0m
             }).ToList();
 
             return View(vm);
@@ -61,6 +64,10 @@ namespace LinguaFlowUI.Controllers
 
                 case RespondOutcome.NotPending:
                     TempData["ErrorMessage"] = "This enrollment is not waiting for your answer.";
+                    break;
+
+                case RespondOutcome.PaymentRequired:
+                    TempData["ErrorMessage"] = "You can confirm once we have received your payment.";
                     break;
             }
 

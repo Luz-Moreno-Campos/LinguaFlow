@@ -39,6 +39,7 @@ namespace Linguaflow.DAL
                 .Include(e => e.Student)
                 .Include(e => e.Course)
                 .Include(e => e.Tutor)
+                .Include(e => e.Payment)
                 .Where(e => e.StudentId == studentId)
                 .ToList();
         }

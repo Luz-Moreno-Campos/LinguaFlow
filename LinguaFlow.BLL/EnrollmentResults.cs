@@ -37,6 +37,19 @@ namespace LinguaFlow.BLL
         NotFound,
 
         /// <summary>The enrollment is no longer waiting for the student's answer.</summary>
-        NotPending
+        NotPending,
+
+        /// <summary>The student tried to confirm, but the admin has not marked the payment as received yet.</summary>
+        PaymentRequired
+    }
+
+    public enum MarkPaidOutcome
+    {
+        Updated,
+        NotFound,
+        AlreadyPaid,
+
+        /// <summary>The payment method is not one of the allowed ones.</summary>
+        InvalidMethod
     }
 }

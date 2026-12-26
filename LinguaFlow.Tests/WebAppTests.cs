@@ -300,6 +300,12 @@ namespace LinguaFlow.Tests
                 ["courseId"] = courseId.ToString()
             }, await browser.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
             var enrollmentId = (await EnrollmentsAsync(app)).Single().Id;
+            await app.WithServicesAsync(async services =>
+            {
+                var context = services.GetRequiredService<LinguaFlowContext>();
+                (await context.Payments.SingleAsync()).Status = PaymentStatus.Paid;
+                await context.SaveChangesAsync();
+            });
 
             var response = await browser.PostFormAsync("/StudentPanel/ConfirmEnrollment", new Dictionary<string, string>
             {

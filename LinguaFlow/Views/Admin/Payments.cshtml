@@ -1,0 +1,123 @@
+@model LinguaFlow.Models.ViewModels.AdminPaymentsViewModel
+
+@{
+    Layout = "_UserPanelLayout";
+}
+
+<div class="container py-4">
+    <h2 class="fw-bold mb-4">Payments</h2>
+
+    <h4 class="mb-3">Student payments</h4>
+    <div class="card shadow-sm p-3 mb-5">
+        @if (!Model.Payments.Any())
+        {
+            <p class="text-muted mb-0">There are no payments yet.</p>
+        }
+        else
+        {
+            <table class="table align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Student</th>
+                        <th>Course</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Method</th>
+                        <th style="width: 320px;"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Payments)
+                    {
+                        <tr>
+                            <td>@p.StudentName</td>
+                            <td>@p.CourseTitle</td>
+                            <td>$@p.Amount.ToString("N2")</td>
+                            <td>
+                                @if (p.Status == "Paid")
+                                {
+                                    <span class="badge bg-success">Received</span>
+                                    <div class="small text-muted">@p.PaidAt?.ToString("yyyy-MM-dd")</div>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning text-dark">Pending</span>
+                                }
+                            </td>
+                            <td>@(p.Status == "Paid" ? p.Method : "")</td>
+                            <td>
+                                @if (p.Status != "Paid")
+                                {
+                                    <form asp-action="MarkPaymentPaid" method="post" class="d-flex gap-2">
+                                        <input type="hidden" name="id" value="@p.Id" />
+                                        <select name="method" class="form-select form-select-sm" aria-label="Payment method">
+                                            @foreach (var m in LinguaFlow.Models.PaymentMethods.All)
+                                            {
+                                                <option value="@m">@m</option>
+                                            }
+                                        </select>
+                                        <button type="submit" class="btn btn-success btn-sm text-nowrap">Mark as received</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+
+    <h4 class="mb-3">Tutor fees</h4>
+    <div class="card shadow-sm p-3">
+        @if (!Model.Fees.Any())
+        {
+            <p class="text-muted mb-0">There are no tutor fees yet.</p>
+        }
+        else
+        {
+            <table class="table align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Tutor</th>
+                        <th>Student</th>
+                        <th>Course</th>
+                        <th>Fee</th>
+                        <th>Status</th>
+                        <th style="width: 180px;"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in Model.Fees)
+                    {
+                        <tr>
+                            <td>@f.TutorName</td>
+                            <td>@f.StudentName</td>
+                            <td>@f.CourseTitle</td>
+                            <td>$@f.Amount.ToString("N2")</td>
+                            <td>
+                                @if (f.Status == "Paid")
+                                {
+                                    <span class="badge bg-success">Paid</span>
+                                    <div class="small text-muted">@f.PaidAt?.ToString("yyyy-MM-dd")</div>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning text-dark">@f.Status</span>
+                                }
+                            </td>
+                            <td>
+                                @if (f.Status != "Paid")
+                                {
+                                    <form asp-action="MarkFeePaid" method="post">
+                                        <input type="hidden" name="id" value="@f.Id" />
+                                        <button type="submit" class="btn btn-success btn-sm text-nowrap">Mark as paid</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
