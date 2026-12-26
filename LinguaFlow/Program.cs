@@ -1,7 +1,9 @@
 using Linguaflow.DAL;
 using LinguaFlow.BLL;
 using LinguaFlowUI.Data;
+using LinguaFlowUI.Email;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +33,15 @@ namespace LinguaFlowUI
             })
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<LinguaFlowContext>();
+
+            // Emails: in development they are saved as files (see FileEmailDelivery). A real
+            // delivery can replace this registration without changing any other code.
+            builder.Services.AddSingleton<IEmailDelivery>(provider => new FileEmailDelivery(
+                Path.Combine(
+                    builder.Environment.ContentRootPath,
+                    builder.Configuration["Email:Folder"] ?? "App_Data/emails"),
+                provider.GetRequiredService<ILogger<FileEmailDelivery>>()));
+            builder.Services.AddTransient<IEmailSender, IdentityEmailSender>();
 
             builder.Services.AddScoped<TutorRepository>();
             builder.Services.AddScoped<TutorService>();

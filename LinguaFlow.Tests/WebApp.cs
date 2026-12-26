@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Linguaflow.DAL;
+using LinguaFlow.BLL;
 using LinguaFlowUI;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -18,6 +19,9 @@ namespace LinguaFlow.Tests
         private readonly SqliteConnection _connection = new("Data Source=:memory:");
         private readonly string _environment;
 
+        /// <summary>Every email the application tried to send.</summary>
+        public CapturingEmailDelivery SentEmails { get; } = new();
+
         public WebApp(string environment = "Development")
         {
             _environment = environment;
@@ -32,6 +36,11 @@ namespace LinguaFlow.Tests
             {
                 services.RemoveAll<DbContextOptions<LinguaFlowContext>>();
                 services.AddDbContext<LinguaFlowContext>(options => options.UseSqlite(_connection));
+
+                // Emails are kept in memory so tests can read them instead of writing files.
+                services.RemoveAll<IEmailDelivery>();
+                services.AddSingleton(SentEmails);
+                services.AddSingleton<IEmailDelivery>(SentEmails);
             });
         }
 
