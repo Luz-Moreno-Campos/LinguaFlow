@@ -17,9 +17,12 @@ namespace LinguaFlow.Tests
 
             var saved = db.Enrollments.GetById(result.Enrollment!.Id);
             Assert.Equal(EnrollmentStatus.PendingConfirmation, saved.Status);
-            Assert.Equal(200m, saved.Payment.Amount);
+            Assert.Equal(224m, saved.Payment.Amount);
+            Assert.Equal(200m, saved.Payment.Subtotal);
+            Assert.Equal(10m, saved.Payment.GstAmount);
+            Assert.Equal(14m, saved.Payment.RstAmount);
             Assert.Equal("Pending", saved.Payment.Status);
-            Assert.Equal(140m, saved.TutorFee.FeeAmount);
+            Assert.Equal(120m, saved.TutorFee.FeeAmount);
             Assert.Equal(db.Claire.Id, saved.TutorFee.TutorId);
         }
 
@@ -30,9 +33,9 @@ namespace LinguaFlow.Tests
 
             var result = db.Enrollments.Enroll(db.Ana.Id, db.Travel.Id, db.Claire.Id);
 
-            // 100.55 x 0.70 = 70.385
+            // 100.55 x 0.60 = 60.33 (the fee is a share of the price before tax)
             var saved = db.Enrollments.GetById(result.Enrollment!.Id);
-            Assert.Equal(70.38m, saved.TutorFee.FeeAmount);
+            Assert.Equal(60.33m, saved.TutorFee.FeeAmount);
         }
 
         [Fact]
@@ -281,9 +284,9 @@ namespace LinguaFlow.Tests
             Assert.Equal(2, metrics.TotalTutors);
             Assert.Equal(2, metrics.TotalStudents);
             Assert.Equal(2, metrics.TotalEnrollments);
-            Assert.Equal(400m, metrics.TotalPaymentsPending);
+            Assert.Equal(448m, metrics.TotalPaymentsPending);   // 2 x (200 + 10 GST + 14 RST)
             Assert.Equal(0m, metrics.TotalPaymentsReceived);
-            Assert.Equal(280m, metrics.TotalFeesPending);
+            Assert.Equal(240m, metrics.TotalFeesPending);       // 2 x 60% of 200
         }
     }
 }

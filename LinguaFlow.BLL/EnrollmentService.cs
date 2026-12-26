@@ -7,7 +7,7 @@ namespace LinguaFlow.BLL
     public class EnrollmentService
     {
         /// <summary>Share of the course price that goes to the tutor.</summary>
-        public const decimal TutorFeeRate = 0.70m;
+        public const decimal TutorFeeRate = 0.60m;
 
         private const string LegacyPendingStatus = "Pending Confirmation";
 
@@ -69,6 +69,7 @@ namespace LinguaFlow.BLL
             }
 
             var now = DateTime.UtcNow;
+            var price = PriceBreakdown.For(course.Price);
 
             var enrollment = new Enrollment
             {
@@ -79,7 +80,10 @@ namespace LinguaFlow.BLL
                 Status = EnrollmentStatus.PendingConfirmation,
                 Payment = new Payment
                 {
-                    Amount = course.Price,
+                    Amount = price.Total,
+                    Subtotal = price.Subtotal,
+                    GstAmount = price.Gst,
+                    RstAmount = price.Rst,
                     Status = "Pending",
                     Method = "Pending",
                     CreatedAt = now

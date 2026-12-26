@@ -13,7 +13,15 @@ namespace LinguaFlow.Models
         public int EnrollmentId { get; set; }
         public Enrollment Enrollment { get; set; }
       
+        /// <summary>The total the student pays: the course price plus both taxes.</summary>
         public decimal Amount { get; set; }
+
+        /// <summary>The course price before tax.</summary>
+        public decimal Subtotal { get; set; }
+
+        public decimal GstAmount { get; set; }
+
+        public decimal RstAmount { get; set; }
  
         public string Status { get; set; } = "Pending";
 

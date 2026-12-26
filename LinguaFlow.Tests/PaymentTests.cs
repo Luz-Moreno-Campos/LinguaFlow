@@ -98,10 +98,10 @@ namespace LinguaFlow.Tests
             var after = db.Admin.GetAdminHomeMetrics();
 
             Assert.Equal(0m, before.TotalPaymentsReceived);
-            Assert.Equal(300.55m, before.TotalPaymentsPending);
-            Assert.Equal(200m, after.TotalPaymentsReceived);
-            Assert.Equal(100.55m, after.TotalPaymentsPending);
-            Assert.Equal(before.TotalFeesPending - 140m, after.TotalFeesPending);
+            Assert.Equal(336.62m, before.TotalPaymentsPending);
+            Assert.Equal(224m, after.TotalPaymentsReceived);
+            Assert.Equal(112.62m, after.TotalPaymentsPending);
+            Assert.Equal(before.TotalFeesPending - 120m, after.TotalFeesPending);
         }
 
         [Fact]
