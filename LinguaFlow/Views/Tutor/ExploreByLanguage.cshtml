@@ -53,12 +53,15 @@
 
         <div id="courseTerms" class="card p-3 mb-4" hidden>
             <dl class="row mb-2">
-                <dt class="col-sm-4">Classes</dt>
-                <dd class="col-sm-8">Regular schedule: @LinguaFlow.Models.CourseTerms.RegularClasses</dd>
+                <dt class="col-sm-4">Minimum</dt>
+                <dd class="col-sm-8">@LinguaFlow.Models.CourseTerms.MinimumPerWeek</dd>
+                <dt class="col-sm-4">Lesson length</dt>
+                <dd class="col-sm-8">@LinguaFlow.Models.CourseTerms.LessonLengths</dd>
                 <dt class="col-sm-4">Price per hour</dt>
                 <dd class="col-sm-8"><strong>$<span id="coursePrice"></span></strong> (taxes are added at payment)</dd>
+                <dt class="col-sm-4">Billing</dt>
+                <dd class="col-sm-8">@LinguaFlow.Models.CourseTerms.BillingRule</dd>
             </dl>
-            <p class="mb-2 text-muted">@LinguaFlow.Models.CourseTerms.BillingNote</p>
             <p class="mb-0 text-muted">@LinguaFlow.Models.CourseTerms.ExtraHoursNote</p>
         </div>
     </div>
