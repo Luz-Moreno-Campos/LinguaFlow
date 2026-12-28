@@ -99,6 +99,16 @@ namespace LinguaFlow.Models
         public static string FormatLesson(DayOfWeek day, int startMinute, int durationMinutes)
             => $"{day}s, {FormatTime(startMinute)} to {FormatTime(startMinute + durationMinutes)} ({FormatDuration(durationMinutes)})";
 
+        /// <summary>The weekly lessons as text lines, Monday first, for example "Mondays, 10:00 am to 11:30 am (1.5 hours)".</summary>
+        public static List<string> DescribeLessons(IEnumerable<EnrollmentLesson> lessons)
+        {
+            return lessons
+                .OrderBy(l => DayOrder(l.Day))
+                .ThenBy(l => l.StartMinute)
+                .Select(l => FormatLesson(l.Day, l.StartMinute, l.DurationMinutes))
+                .ToList();
+        }
+
         public static string FormatBlock(DayOfWeek day, int startMinute, int endMinute)
             => $"{day} {FormatTime(startMinute)} to {FormatTime(endMinute)}";
     }

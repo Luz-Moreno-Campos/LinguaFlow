@@ -21,6 +21,9 @@ namespace LinguaFlow.Tests
 
         public FakePaymentGateway Gateway { get; } = new();
 
+        /// <summary>The clock of the application: Tuesday December 22, 2026 unless a test changes it.</summary>
+        public FixedTimeProvider Clock { get; } = FixedTimeProvider.Default();
+
         /// <summary>Every email the application tried to send.</summary>
         public CapturingEmailDelivery SentEmails { get; } = new();
 
@@ -43,6 +46,9 @@ namespace LinguaFlow.Tests
                 services.RemoveAll<IEmailDelivery>();
                 services.AddSingleton(SentEmails);
                 services.AddSingleton<IEmailDelivery>(SentEmails);
+
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton<TimeProvider>(Clock);
 
                 // The card provider is replaced too, so tests never call Stripe.
                 services.RemoveAll<IPaymentGateway>();

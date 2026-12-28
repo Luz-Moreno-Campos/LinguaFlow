@@ -16,6 +16,11 @@ namespace LinguaFlow.Models.ViewModels
         public bool PaymentReceived { get; set; }
         public decimal Amount { get; set; }
         public bool CanPayByCard { get; set; }
+
+        public DateOnly? FirstClassDate { get; set; }
+
+        /// <summary>The weekly lessons, one text line each.</summary>
+        public List<string> Lessons { get; set; } = new();
     }
 
 }

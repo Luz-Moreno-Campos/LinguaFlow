@@ -56,7 +56,9 @@ namespace LinguaFlowUI.Controllers
                 StudentEmail = e.Student.Email,
                 CourseTitle = e.Course.Title,
                 EnrollmentDate = e.EnrollmentDate,
-                Status = e.Status
+                Status = e.Status,
+                FirstClassDate = e.FirstClassDate,
+                Lessons = WeeklySchedule.DescribeLessons(e.Lessons)
             }).ToList();
 
             return View(vm);

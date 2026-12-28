@@ -46,6 +46,8 @@ namespace LinguaFlowUI.Controllers
                 Status = e.Status,
                 PaymentReceived = e.Payment?.Status == PaymentStatus.Paid,
                 Amount = e.Payment?.Amount ?? 0m,
+                FirstClassDate = e.FirstClassDate,
+                Lessons = WeeklySchedule.DescribeLessons(e.Lessons),
                 CanPayByCard = _gateway.IsConfigured
                     && e.Status == EnrollmentStatus.PendingConfirmation
                     && e.Payment?.Status == PaymentStatus.Pending

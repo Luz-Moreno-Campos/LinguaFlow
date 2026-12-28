@@ -49,9 +49,10 @@ namespace LinguaFlow.BLL
             student.Append($"<p>Hi {H(e.Student.FirstName)},</p>");
             student.Append($"<p>Thank you for enrolling in <strong>{H(e.Course.Title)}</strong> with {H(e.Tutor.FirstName)} {H(e.Tutor.LastName)}. ");
             student.Append("To complete your enrollment, please make your payment.</p>");
+            student.Append(LessonsBlock(e));
             student.Append("<h3>Amount to pay</h3>");
             student.Append("<table cellpadding=\"4\">");
-            student.Append($"<tr><td>Course price</td><td align=\"right\">{Money(price.Subtotal)}</td></tr>");
+            student.Append($"<tr><td>{H(PriceLabel(e.Payment))}</td><td align=\"right\">{Money(price.Subtotal)}</td></tr>");
             student.Append($"<tr><td>GST ({Percent(PriceBreakdown.GstRate)})</td><td align=\"right\">{Money(price.Gst)}</td></tr>");
             student.Append($"<tr><td>Retail sales tax ({Percent(PriceBreakdown.RstRate)})</td><td align=\"right\">{Money(price.Rst)}</td></tr>");
             student.Append($"<tr><td><strong>Total</strong></td><td align=\"right\"><strong>{Money(price.Total)}</strong></td></tr>");
@@ -89,7 +90,8 @@ namespace LinguaFlow.BLL
                     $"<p>Hi {H(e.Tutor.FirstName)},</p>" +
                     $"<p>{H(e.Student.FirstName)} {H(e.Student.LastName)} requested <strong>{H(e.Course.Title)}</strong> with you. " +
                     "The enrollment is waiting for the student's payment. " +
-                    "You will get another email when it is confirmed, and then you should contact the student within 24 hours to schedule the first lesson.</p>";
+                    "You will get another email when it is confirmed, and then you should contact the student within 24 hours to schedule the first lesson.</p>" +
+                    LessonsBlock(e, includeCharged: false);
 
                 await SafeSendAsync(e.Tutor.Email, $"New enrollment request: {e.Course.Title}", tutor);
             }
@@ -106,6 +108,7 @@ namespace LinguaFlow.BLL
                 $"<p>We received your payment of <strong>{Money(e.Payment.Amount)}</strong> ({H(NotificationService.ReferenceFor(e.Id))}). " +
                 $"Your enrollment in <strong>{H(e.Course.Title)}</strong> is confirmed.</p>" +
                 $"<p>Your instructor, {H(e.Tutor.FirstName)} {H(e.Tutor.LastName)}, will contact you within 24 hours to schedule your first lesson.</p>" +
+                LessonsBlock(e) +
                 $"<p>{H(_instructions.SchoolName)}</p>";
 
             await SafeSendAsync(e.Student.Email, "Your enrollment is confirmed", student);
@@ -115,11 +118,68 @@ namespace LinguaFlow.BLL
                 var tutor =
                     $"<p>Hi {H(e.Tutor.FirstName)},</p>" +
                     $"<p>The enrollment of {H(e.Student.FirstName)} {H(e.Student.LastName)} in <strong>{H(e.Course.Title)}</strong> is confirmed and paid. " +
-                    $"Please contact the student at {H(e.Student.Email)} within 24 hours to schedule the first lesson.</p>";
+                    $"Please contact the student at {H(e.Student.Email)} within 24 hours to schedule the first lesson.</p>" +
+                    LessonsBlock(e, includeCharged: false);
 
                 await SafeSendAsync(e.Tutor.Email, $"Enrollment confirmed: {e.Course.Title}", tutor);
             }
         }
+
+        /// <summary>
+        /// The start date in large text, the weekly lessons, and the classes this payment covers date by date,
+        /// so the student knows exactly what they are charged for. Nothing is written for enrollments made before lessons existed.
+        /// </summary>
+        private static string LessonsBlock(Enrollment e, bool includeCharged = true)
+        {
+            if (e.FirstClassDate == null || e.Lessons.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            var html = new StringBuilder();
+            html.Append($"<p style=\"font-size:1.15em\">Your first class is on <strong>{LongDate(e.FirstClassDate.Value)}</strong>.</p>");
+            html.Append("<p>Classes always start the week after you enroll. All times are Winnipeg time.</p>");
+            html.Append("<h3>Your weekly lessons</h3><ul>");
+
+            foreach (var line in WeeklySchedule.DescribeLessons(e.Lessons))
+            {
+                html.Append($"<li>{H(line)}</li>");
+            }
+
+            html.Append("</ul>");
+
+            if (includeCharged && e.Payment.PeriodStart != null && e.Payment.PeriodEnd != null)
+            {
+                var lessons = e.Lessons.Select(l => new LessonInput(l.Day, l.StartMinute, l.DurationMinutes)).ToList();
+                var sessions = BillingCalendar.Sessions(lessons, e.Payment.PeriodStart.Value, e.Payment.PeriodEnd.Value);
+
+                html.Append($"<h3>Lessons you are paying for ({e.Payment.PeriodStart.Value.ToString("MMMM yyyy", CultureInfo.InvariantCulture)})</h3>");
+                html.Append("<table cellpadding=\"4\">");
+
+                foreach (var session in sessions)
+                {
+                    html.Append($"<tr><td>{LongDate(session.Date)}</td><td>{H(WeeklySchedule.FormatTime(session.StartMinute))} to {H(WeeklySchedule.FormatTime(session.EndMinute))}</td><td>{H(WeeklySchedule.FormatDuration(session.DurationMinutes))}</td></tr>");
+                }
+
+                html.Append("</table>");
+                html.Append($"<p>{H(PriceLabel(e.Payment))}. Each calendar month is charged separately, for the lessons scheduled in that month.</p>");
+            }
+
+            return html.ToString();
+        }
+
+        /// <summary>"4 hours at $200.00 an hour"; older payments, made before billing by the hour, say "Course price".</summary>
+        private static string PriceLabel(Payment payment)
+        {
+            if (payment.PeriodStart == null || payment.Hours <= 0)
+            {
+                return "Course price";
+            }
+
+            return $"Lessons: {WeeklySchedule.FormatDuration((int)(payment.Hours * 60))} at {Money(payment.HourlyRate)} an hour";
+        }
+
+        private static string LongDate(DateOnly date) => date.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture);
 
         private async Task SafeSendAsync(string to, string subject, string body)
         {

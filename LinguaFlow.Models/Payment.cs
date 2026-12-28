@@ -13,6 +13,18 @@ namespace LinguaFlow.Models
         public int EnrollmentId { get; set; }
         public Enrollment Enrollment { get; set; }
       
+        /// <summary>The first day of the classes this payment covers (null for payments made before billing by the hour).</summary>
+        public DateOnly? PeriodStart { get; set; }
+
+        /// <summary>The last day of the calendar month this payment covers.</summary>
+        public DateOnly? PeriodEnd { get; set; }
+
+        /// <summary>The hours of class this payment covers.</summary>
+        public decimal Hours { get; set; }
+
+        /// <summary>The price of one hour when the payment was created.</summary>
+        public decimal HourlyRate { get; set; }
+
         /// <summary>The total the student pays: the course price plus both taxes.</summary>
         public decimal Amount { get; set; }
 

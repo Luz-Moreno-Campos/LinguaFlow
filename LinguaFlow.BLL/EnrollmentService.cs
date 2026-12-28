@@ -15,13 +15,16 @@ namespace LinguaFlow.BLL
         private readonly CourseRepository _courseRepo;
         private readonly TutorRepository _tutorRepo;
         private readonly LessonBookingService _booking;
+        private readonly TimeProvider _clock;
 
         public EnrollmentService(
             EnrollmentRepository enrollmentRepo,
             CourseRepository courseRepo,
             TutorRepository tutorRepo,
-            LessonBookingService booking)
+            LessonBookingService booking,
+            TimeProvider clock)
         {
+            _clock = clock;
             _enrollmentRepo = enrollmentRepo;
             _courseRepo = courseRepo;
             _tutorRepo = tutorRepo;
@@ -73,37 +76,8 @@ namespace LinguaFlow.BLL
                 return EnrollResult.Failure(EnrollmentError.AlreadyEnrolled);
             }
 
-            var now = DateTime.UtcNow;
-            var price = PriceBreakdown.For(course.HourlyRate);
-
-            var enrollment = new Enrollment
-            {
-                StudentId = studentId,
-                TutorId = tutorId,
-                CourseId = courseId,
-                EnrollmentDate = now,
-                Status = EnrollmentStatus.PendingConfirmation,
-                Payment = new Payment
-                {
-                    Amount = price.Total,
-                    Subtotal = price.Subtotal,
-                    GstAmount = price.Gst,
-                    RstAmount = price.Rst,
-                    Status = "Pending",
-                    Method = "Pending",
-                    CreatedAt = now
-                },
-                TutorFee = new TutorFee
-                {
-                    TutorId = tutorId,
-                    FeeAmount = Math.Round(course.HourlyRate * TutorFeeRate, 2),
-                    Status = "Pending",
-                    CreatedAt = now
-                },
-                Lessons = picked
-                    .Select(l => new EnrollmentLesson { Day = l.Day, StartMinute = l.StartMinute, DurationMinutes = l.DurationMinutes })
-                    .ToList()
-            };
+            var now = _clock.GetUtcNow().UtcDateTime;
+            Enrollment? enrollment = null;
 
             try
             {
@@ -114,6 +88,7 @@ namespace LinguaFlow.BLL
 
                     if (errors.Count == 0)
                     {
+                        enrollment = BuildEnrollment(studentId, course, tutorId, picked, now);
                         _enrollmentRepo.CreateEnrollment(enrollment);
                     }
 
@@ -131,7 +106,53 @@ namespace LinguaFlow.BLL
                 return EnrollResult.Failure(EnrollmentError.AlreadyEnrolled);
             }
 
-            return EnrollResult.Success(enrollment);
+            return EnrollResult.Success(enrollment!);
+        }
+
+        /// <summary>
+        /// The enrollment with its first payment and the tutor fee. Classes start the week after the enrollment; the first
+        /// payment covers the classes from the first one to the end of that calendar month.
+        /// </summary>
+        private static Enrollment BuildEnrollment(int studentId, Course course, int tutorId, List<LessonInput> lessons, DateTime now)
+        {
+            var enrolledOn = WinnipegTime.DateOf(new DateTimeOffset(now, TimeSpan.Zero));
+            var period = BillingCalendar.FirstPeriod(enrolledOn, lessons);
+            var subtotal = Math.Round(period.Hours * course.HourlyRate, 2, MidpointRounding.AwayFromZero);
+            var price = PriceBreakdown.For(subtotal);
+
+            return new Enrollment
+            {
+                StudentId = studentId,
+                TutorId = tutorId,
+                CourseId = course.Id,
+                EnrollmentDate = now,
+                FirstClassDate = period.FirstClassDate,
+                Status = EnrollmentStatus.PendingConfirmation,
+                Payment = new Payment
+                {
+                    Amount = price.Total,
+                    Subtotal = price.Subtotal,
+                    GstAmount = price.Gst,
+                    RstAmount = price.Rst,
+                    PeriodStart = period.FirstClassDate,
+                    PeriodEnd = period.PeriodEnd,
+                    Hours = period.Hours,
+                    HourlyRate = course.HourlyRate,
+                    Status = "Pending",
+                    Method = "Pending",
+                    CreatedAt = now
+                },
+                TutorFee = new TutorFee
+                {
+                    TutorId = tutorId,
+                    FeeAmount = Math.Round(subtotal * TutorFeeRate, 2),
+                    Status = "Pending",
+                    CreatedAt = now
+                },
+                Lessons = lessons
+                    .Select(l => new EnrollmentLesson { Day = l.Day, StartMinute = l.StartMinute, DurationMinutes = l.DurationMinutes })
+                    .ToList()
+            };
         }
 
         /// <summary>

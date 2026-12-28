@@ -204,6 +204,8 @@ namespace Linguaflow.DAL
                 .HasPrecision(10, 2)
                 .IsRequired();
 
+            modelBuilder.Entity<Payment>().Property(p => p.Hours).HasPrecision(6, 2);
+            modelBuilder.Entity<Payment>().Property(p => p.HourlyRate).HasPrecision(10, 2);
             modelBuilder.Entity<Payment>().Property(p => p.Subtotal).HasPrecision(10, 2);
             modelBuilder.Entity<Payment>().Property(p => p.GstAmount).HasPrecision(10, 2);
             modelBuilder.Entity<Payment>().Property(p => p.RstAmount).HasPrecision(10, 2);

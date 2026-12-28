@@ -42,11 +42,11 @@ namespace LinguaFlow.Tests
         public void Enroll_StoresTheDateInUtc()
         {
             using var db = new TestDatabase();
-            var before = DateTime.UtcNow.AddMinutes(-1);
 
             var result = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
-            Assert.InRange(result.Enrollment!.EnrollmentDate, before, DateTime.UtcNow.AddMinutes(1));
+            Assert.Equal(db.Clock.GetUtcNow().UtcDateTime, result.Enrollment!.EnrollmentDate);
+            Assert.Equal(DateTimeKind.Utc, result.Enrollment.EnrollmentDate.Kind);
         }
 
         [Fact]

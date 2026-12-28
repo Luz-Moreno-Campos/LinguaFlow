@@ -21,7 +21,7 @@
                         <th>Student</th>
                         <th>Email</th>
                         <th>Course</th>
-                        <th>Date</th>
+                        <th>Lessons</th>
                         <th>Status</th>
                     </tr>
                 </thead>
@@ -32,7 +32,20 @@
                             <td>@s.StudentName</td>
                             <td><a href="mailto:@s.StudentEmail">@s.StudentEmail</a></td>
                             <td>@s.CourseTitle</td>
-                            <td>@s.EnrollmentDate.ToShortDateString()</td>
+                            <td>
+                                @if (s.FirstClassDate != null)
+                                {
+                                    <div class="fw-semibold">First class: @s.FirstClassDate.Value.ToString("ddd, MMM d, yyyy")</div>
+                                    @foreach (var lesson in s.Lessons)
+                                    {
+                                        <div class="small text-muted">@lesson</div>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Enrolled @s.EnrollmentDate.ToShortDateString()</span>
+                                }
+                            </td>
                             <td>
                                 @if (s.Status == "PendingConfirmation")
                                 {

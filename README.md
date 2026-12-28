@@ -34,11 +34,12 @@ The solution is divided into four main projects:
 * **Courses:** each course has a description, a minimum of 1 hour a week, lessons of 1, 1.5 or 2 hours, and a price per hour (the sample prices are invented). Students are charged by the hour, once per calendar month, for the lessons scheduled in that month. A note tells students they can take as many hours a week as they like, depending on their goals.
 * **Course Enrollment:** Select a desired language, choose a course,  view available tutors along with their profiles and weekly schedules, then pick the weekly lessons from the tutor's free times (a start time on the hour or half hour, and a length of 1, 1.5 or 2 hours) and request the enrollment. Times another student already booked are not offered, and a cancelled enrollment frees its times.
 * **Enrollment Workflow:**
-  1. The student requests an enrollment. They receive an email with the payment details: the course price, GST (5%), retail sales tax (7%), the total, the bank details for an e-transfer or bank transfer, and a reference code (for example `LF-00012`).
+  1. The student requests an enrollment. They receive an email with the date of the first class, the weekly lessons, every class they are paying for, the hours at the hourly price, GST (5%), retail sales tax (7%), the total, the bank details for an e-transfer or bank transfer, and a reference code (for example `LF-00012`). The confirmation email repeats the first class date and the lessons.
   2. The student pays and replies to that email with the receipt. If card payments are set up (see below), they can instead click **Pay by card** in `My Courses`.
   3. The admin records the payment, which confirms the enrollment. The student and the tutor are emailed, and the instructor contacts the student within 24 hours to schedule the first lesson.
   4. Students cannot confirm an enrollment themselves. They can cancel it while it is still pending.
-* **Student Panel (`My Courses`):** Monitor course statuses, see whether the payment was received, pay by card (when set up) and cancel pending enrollments.
+* **Billing:** students are charged by the hour, one calendar month at a time. Weeks start on Monday and classes always start the week after the enrollment, so the student has time to pay. The first payment covers the classes from the first one to the end of that month (when the first class is in the next month, that month is charged). For example, a student who enrolls on Wednesday, March 4 and takes Mondays for 1 hour pays for the Mondays of March 9, 16, 23 and 30: 4 hours at the hourly price, plus taxes. The tutor fee is 60% of the amount before tax. The dates use Winnipeg time. Later months are not invoiced yet (see the roadmap).
+* **Student Panel (`My Courses`):** Monitor course statuses and the first class date and weekly lessons, see whether the payment was received, pay by card (when set up) and cancel pending enrollments.
 * **Profile Management (`My Profile`):** Update personal details and manage account credentials / password changes.
 
 ### 🛡️ Admin Role
@@ -144,6 +145,7 @@ The tests run the real repositories, services and the whole web application agai
 * **Enrollment rules:** creating the pending payment and tutor fee, duplicate and unknown course/tutor, enrolling again after cancelling, students cancelling only their own enrollments, valid statuses only.
 * **Payments:** the tax breakdown and rounding, marking payments and tutor fees as paid, the admin confirming the enrollment, the dashboard totals, and students being unable to use the admin payment pages.
 * **Status overrides:** the reason is required and each change is logged.
+* **Billing:** the first class date (the Monday after the enrollment, in Winnipeg time), the first month charged by the hour for months with four or five of a weekday, lessons of different lengths and days added up, a first class in the next month charging that month, rounding to cents, the start date and lessons shown first in the payment and confirmation emails, and the pages that show them.
 * **Lessons:** the lengths and start times allowed, lessons that must fit inside the tutor's schedule, times already booked (also by an enrollment still waiting for payment) being refused, a cancelled enrollment freeing its times, every problem reported at once with nothing created, and the lesson page.
 * **Weekly schedules:** the rules (30-minute steps, at least 1 hour, no overlaps, touching blocks joined), a wrong block leaving the old schedule untouched, the admin and tutor forms, and the schedule shown on the tutor pages.
 * **Emails:** the confirmation email and link, the payment and confirmation emails, and the development file delivery.
@@ -162,6 +164,7 @@ The tests run the real repositories, services and the whole web application agai
 - [x] **Email:** account confirmation, payment details and enrollment confirmation (saved as files in development).
 - [x] **Card payments:** Stripe Checkout in test mode.
 - [ ] **Real email delivery:** a provider behind `IEmailDelivery`, and a mailbox for receipt replies.
+- [ ] **Monthly invoices:** one invoice per month for the lessons scheduled in that month (only the first month is charged today).
 - [x] **UI redesign:** a warm cream, teal and terracotta design system, with the Italy flag fixed. The screenshots below still show the earlier design.
 
 ---

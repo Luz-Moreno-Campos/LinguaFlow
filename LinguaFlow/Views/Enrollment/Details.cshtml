@@ -41,6 +41,18 @@
                         <span class="fs-5 text-dark fw-medium">@Model.EnrollmentDate.ToShortDateString()</span>
                     </div>
 
+                    @if (Model.FirstClassDate != null)
+                    {
+                        <div class="col-12">
+                            <span class="text-muted small fw-semibold text-uppercase d-block mb-1">First class</span>
+                            <span class="fs-5 text-dark fw-medium">@Model.FirstClassDate.Value.ToString("dddd, MMMM d, yyyy")</span>
+                            @foreach (var lesson in Model.Lessons)
+                            {
+                                <div class="text-muted">@lesson</div>
+                            }
+                        </div>
+                    }
+
                     <hr class="text-muted opacity-25 my-3" />
 
                     <div class="col-md-4">

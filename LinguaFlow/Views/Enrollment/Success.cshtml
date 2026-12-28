@@ -7,7 +7,19 @@
 
         <p>You have successfully enrolled to our <strong>@Model.Course.Title</strong> course with <strong>@Model.Tutor.FirstName @Model.Tutor.LastName</strong>.</p>
 
-        <p>We emailed you the payment details: the total with taxes and how to pay by e-transfer or bank transfer.</p>
+        @if (Model.FirstClassDate != null)
+        {
+            <p class="fs-5">Your first class is on <strong>@Model.FirstClassDate.Value.ToString("dddd, MMMM d, yyyy")</strong>.</p>
+            <p class="mb-1">Your weekly lessons (Winnipeg time):</p>
+            <ul>
+                @foreach (var lesson in Model.Lessons)
+                {
+                    <li>@lesson</li>
+                }
+            </ul>
+        }
+
+        <p>We emailed you the payment details: the lessons you are paying for, the total with taxes and how to pay by e-transfer or bank transfer.</p>
 
         <ol>
             <li>Make your payment.</li>

@@ -23,6 +23,9 @@ namespace LinguaFlow.Models
     
         public DateTime EnrollmentDate { get; set; } = DateTime.UtcNow;
 
+        /// <summary>The date of the first class: the first lesson in the week after the enrollment (null for older enrollments).</summary>
+        public DateOnly? FirstClassDate { get; set; }
+
         public string Status { get; set; } = "Active";
 
         public Payment Payment { get; set; }

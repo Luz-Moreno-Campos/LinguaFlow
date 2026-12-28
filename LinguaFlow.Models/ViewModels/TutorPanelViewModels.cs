@@ -11,6 +11,8 @@ namespace LinguaFlow.Models.ViewModels
         public string CourseTitle { get; set; } = string.Empty;
         public DateTime EnrollmentDate { get; set; }
         public string Status { get; set; } = string.Empty;
+        public DateOnly? FirstClassDate { get; set; }
+        public List<string> Lessons { get; set; } = new();
     }
 
     /// <summary>One row of "My Fees": what the logged-in tutor earns for an enrollment.</summary>

@@ -17,6 +17,9 @@ namespace LinguaFlow.Models.ViewModels
         public DateTime EnrollmentDate { get; set; }
         public string Status { get; set; }
 
+        public DateOnly? FirstClassDate { get; set; }
+        public List<string> Lessons { get; set; } = new();
+
         public decimal Payment { get; set; }
         public decimal TutorFee { get; set; }
 

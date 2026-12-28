@@ -156,7 +156,7 @@ namespace LinguaFlowUI.Controllers
             {
                 case EnrollmentError.None:
                     await _notifications.SendEnrollmentRequestedAsync(result.Enrollment!.Id);
-                    return RedirectToAction("Success", new { tutorId, courseId });
+                    return RedirectToAction("Success", new { tutorId, courseId, enrollmentId = result.Enrollment!.Id });
 
                 case EnrollmentError.AlreadyEnrolled:
                     TempData["EnrolmentError"] = "You are already enrolled in this course.";
@@ -190,18 +190,25 @@ namespace LinguaFlowUI.Controllers
 
         [Authorize(Roles = "Student")]
         [HttpGet]
-        public IActionResult Success(int tutorId, int courseId)
+        public IActionResult Success(int tutorId, int courseId, int enrollmentId)
         {
             var tutor = _tutorService.GetById(tutorId);
             var course = _courseService.GetById(courseId);
+            var enrollment = _enrollmentService.GetById(enrollmentId);
 
-            if (tutor == null || course == null)
+            // A student only sees the enrollments that are theirs.
+            if (tutor == null || course == null || enrollment == null
+                || !string.Equals(enrollment.Student.Email, User.Identity?.Name, StringComparison.OrdinalIgnoreCase))
                 return NotFound();
 
             var vm = new EnrollmentSuccessViewModel
             {
                 Tutor = tutor,
-                Course = course
+                Course = course,
+                FirstClassDate = enrollment.FirstClassDate,
+                Lessons = WeeklySchedule.DescribeLessons(enrollment.Lessons),
+                Amount = enrollment.Payment.Amount,
+                PeriodStart = enrollment.Payment.PeriodStart
             };
 
             return View(vm);
@@ -223,6 +230,8 @@ namespace LinguaFlowUI.Controllers
                 CourseTitle = e.Course.Title,
                 EnrollmentDate = e.EnrollmentDate,
                 Status = e.Status,
+                FirstClassDate = e.FirstClassDate,
+                Lessons = WeeklySchedule.DescribeLessons(e.Lessons),
                 Payment = e.Payment?.Amount ?? 0,
                 TutorFee = e.TutorFee?.FeeAmount ?? 0,
                 History = e.StatusChanges

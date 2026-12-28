@@ -26,6 +26,9 @@ namespace LinguaFlow.Tests
 
         public LessonBookingService Booking { get; }
 
+        /// <summary>The clock the services use: Tuesday December 22, 2026 unless a test changes it.</summary>
+        public FixedTimeProvider Clock { get; }
+
         public AdminService Admin { get; }
 
         public PaymentService Payments { get; }
@@ -67,7 +70,8 @@ namespace LinguaFlow.Tests
 
             var availabilityRepository = new TutorAvailabilityRepository(Context);
             Booking = new LessonBookingService(availabilityRepository, enrollmentRepository);
-            Enrollments = new EnrollmentService(enrollmentRepository, courseRepository, tutorRepository, Booking);
+            Clock = FixedTimeProvider.Default();
+            Enrollments = new EnrollmentService(enrollmentRepository, courseRepository, tutorRepository, Booking, Clock);
             Students = new StudentService(studentRepository);
             Tutors = new TutorService(tutorRepository);
             Schedules = new TutorScheduleService(availabilityRepository, tutorRepository);
