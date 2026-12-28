@@ -195,7 +195,7 @@ namespace LinguaFlowUI.Data
                     });
             }
 
-            SeedSampleTutorsForOtherLanguages();
+            SeedSampleTutors();
 
             // Databases created before tutors had an email: link the demo tutor account to its profile.
             var demoTutor = _context.Tutors.FirstOrDefault(t =>
@@ -209,10 +209,11 @@ namespace LinguaFlowUI.Data
         }
 
         /// <summary>
-        /// Invented sample tutors (two per language) so every language on the home page has tutors in development.
-        /// Added only for a language that has no tutor yet. French is handled above.
+        /// Invented sample tutors so every language has three tutors in development (a full row of cards).
+        /// A language gets samples only until it has three tutors, so tutors the admin added count towards the three.
+        /// French starts with the two demo tutors created above.
         /// </summary>
-        private void SeedSampleTutorsForOtherLanguages()
+        private void SeedSampleTutors()
         {
             var samples = new (string Language, string First, string Last, string Email, string Bio, string Availability)[]
             {
@@ -222,37 +223,66 @@ namespace LinguaFlowUI.Data
                 ("English", "Daniel", "Brooks", "daniel.brooks@linguaflow.com",
                     "English tutor from Manchester with a background in academic writing and exam preparation.",
                     "Tuesday to Saturday, 2 pm to 8 pm"),
+                ("English", "Grace", "Whitaker", "grace.whitaker@linguaflow.com",
+                    "English tutor from Vancouver who focuses on pronunciation and fluent everyday conversation.",
+                    "Wednesday to Sunday, 10 am to 4 pm"),
+                ("French", "Camille", "Laurent", "camille.laurent@linguaflow.com",
+                    "French tutor from Montreal who teaches conversation and Canadian French for work and daily life.",
+                    "Tuesday to Saturday, 9 am to 3 pm"),
                 ("Spanish", "Lucia", "Fernandez", "lucia.fernandez@linguaflow.com",
                     "Spanish tutor from Madrid, focused on conversation, grammar and pronunciation.",
                     "Monday to Thursday, 10 am to 4 pm"),
                 ("Spanish", "Mateo", "Ramirez", "mateo.ramirez@linguaflow.com",
                     "Spanish tutor from Mexico City who teaches travel and business Spanish.",
                     "Wednesday to Sunday, 1 pm to 7 pm"),
+                ("Spanish", "Carmen", "Ortega", "carmen.ortega@linguaflow.com",
+                    "Spanish tutor from Buenos Aires who focuses on pronunciation and Latin American Spanish.",
+                    "Monday to Friday, 3 pm to 9 pm"),
                 ("German", "Anna", "Keller", "anna.keller@linguaflow.com",
                     "German tutor from Berlin, with experience in beginner courses and everyday German.",
                     "Monday to Friday, 8 am to 1 pm"),
                 ("German", "Lukas", "Weber", "lukas.weber@linguaflow.com",
                     "German tutor from Vienna who focuses on German for work and study.",
                     "Monday, Wednesday and Friday, 2 pm to 8 pm"),
+                ("German", "Sophie", "Neumann", "sophie.neumann@linguaflow.com",
+                    "German tutor from Hamburg who teaches conversation and exam preparation.",
+                    "Tuesday to Saturday, 10 am to 4 pm"),
                 ("Italian", "Giulia", "Romano", "giulia.romano@linguaflow.com",
                     "Italian tutor from Rome who teaches conversation, culture and travel Italian.",
                     "Tuesday to Saturday, 9 am to 3 pm"),
                 ("Italian", "Marco", "Bellini", "marco.bellini@linguaflow.com",
                     "Italian tutor from Milan with a background in business communication.",
-                    "Monday to Thursday, 3 pm to 9 pm")
+                    "Monday to Thursday, 3 pm to 9 pm"),
+                ("Italian", "Chiara", "Conti", "chiara.conti@linguaflow.com",
+                    "Italian tutor from Florence who teaches art, culture and everyday Italian.",
+                    "Monday, Wednesday and Friday, 10 am to 4 pm")
             };
+
+            const int TutorsPerLanguage = 3;
 
             foreach (var languageGroup in samples.GroupBy(s => s.Language))
             {
                 var language = _context.Languages.FirstOrDefault(l => l.Name == languageGroup.Key);
 
-                if (language == null || _context.Tutors.Any(t => t.LanguageId == language.Id))
+                if (language == null)
                 {
                     continue;
                 }
 
+                var count = _context.Tutors.Count(t => t.LanguageId == language.Id);
+
                 foreach (var sample in languageGroup)
                 {
+                    if (count >= TutorsPerLanguage)
+                    {
+                        break;
+                    }
+
+                    if (_context.Tutors.Any(t => t.Email == sample.Email))
+                    {
+                        continue;
+                    }
+
                     _context.Tutors.Add(new Tutor
                     {
                         FirstName = sample.First,
@@ -262,6 +292,7 @@ namespace LinguaFlowUI.Data
                         Availability = sample.Availability,
                         LanguageId = language.Id
                     });
+                    count++;
                 }
             }
         }

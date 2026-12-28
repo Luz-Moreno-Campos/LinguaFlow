@@ -110,7 +110,7 @@ On startup the application applies the EF Core migrations (this creates the data
 
 ### Demo accounts (Development only)
 
-When `ASPNETCORE_ENVIRONMENT` is `Development` (the default with `dotnet run` from Visual Studio or `launchSettings.json`) the app also creates demo accounts and sample tutors (two for each language; the names and bios are invented):
+When `ASPNETCORE_ENVIRONMENT` is `Development` (the default with `dotnet run` from Visual Studio or `launchSettings.json`) the app also creates demo accounts and sample tutors (three for each language; the names and bios are invented):
 
 | Role | Email | Password |
 |---|---|---|
