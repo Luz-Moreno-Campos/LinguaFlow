@@ -26,6 +26,9 @@ namespace LinguaFlow.Models
 
         public string Availability { get; set; }
 
+        // The weekly schedule students pick lessons from
+        public ICollection<TutorAvailability> AvailabilitySlots { get; set; } = new List<TutorAvailability>();
+
     
         // Many-to-many : tutor delivers many courses, and courses can be delivered by many teachers
         public ICollection<Course> Courses { get; set; } = new List<Course>();

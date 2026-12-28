@@ -22,6 +22,8 @@ namespace LinguaFlow.Tests
 
         public TutorService Tutors { get; }
 
+        public TutorScheduleService Schedules { get; }
+
         public AdminService Admin { get; }
 
         public PaymentService Payments { get; }
@@ -64,6 +66,7 @@ namespace LinguaFlow.Tests
             Enrollments = new EnrollmentService(enrollmentRepository, courseRepository, tutorRepository);
             Students = new StudentService(studentRepository);
             Tutors = new TutorService(tutorRepository);
+            Schedules = new TutorScheduleService(new TutorAvailabilityRepository(Context), tutorRepository);
             Payments = new PaymentService(new PaymentRepository(Context));
             TutorFees = new TutorFeeService(new TutorFeeRepository(Context));
             Admin = new AdminService(

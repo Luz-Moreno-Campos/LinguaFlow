@@ -26,6 +26,7 @@ namespace Linguaflow.DAL
         public DbSet<TutorFee> TutorFees { get; set; }
         public DbSet<Payment> Payments { get; set; }
         public DbSet<EnrollmentStatusChange> EnrollmentStatusChanges { get; set; }
+        public DbSet<TutorAvailability> TutorAvailabilities { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -79,6 +80,21 @@ namespace Linguaflow.DAL
                 .Property(t => t.Availability)
                 .IsRequired()
                 .HasMaxLength(200);
+
+            // Tutor weekly schedule: blocks of time in minutes after midnight, deleted together with their tutor.
+            modelBuilder.Entity<TutorAvailability>(entity =>
+            {
+                entity.HasOne(a => a.Tutor)
+                    .WithMany(t => t.AvailabilitySlots)
+                    .HasForeignKey(a => a.TutorId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(a => new { a.TutorId, a.Day, a.StartMinute });
+
+                entity.ToTable(table => table.HasCheckConstraint(
+                    "CK_TutorAvailabilities_Minutes",
+                    "[StartMinute] >= 0 AND [EndMinute] <= 1440 AND [StartMinute] < [EndMinute]"));
+            });
 
 
             // Course

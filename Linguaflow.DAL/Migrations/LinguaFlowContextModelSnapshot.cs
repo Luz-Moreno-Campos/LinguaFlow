@@ -287,6 +287,36 @@ namespace Linguaflow.DAL.Migrations
                     b.ToTable("Tutors");
                 });
 
+            modelBuilder.Entity("LinguaFlow.Models.TutorAvailability", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Day")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EndMinute")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StartMinute")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TutorId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TutorId", "Day", "StartMinute");
+
+                    b.ToTable("TutorAvailabilities", t =>
+                        {
+                            t.HasCheckConstraint("CK_TutorAvailabilities_Minutes", "[StartMinute] >= 0 AND [EndMinute] <= 1440 AND [StartMinute] < [EndMinute]");
+                        });
+                });
+
             modelBuilder.Entity("LinguaFlow.Models.TutorFee", b =>
                 {
                     b.Property<int>("Id")
@@ -603,6 +633,17 @@ namespace Linguaflow.DAL.Migrations
                     b.Navigation("Language");
                 });
 
+            modelBuilder.Entity("LinguaFlow.Models.TutorAvailability", b =>
+                {
+                    b.HasOne("LinguaFlow.Models.Tutor", "Tutor")
+                        .WithMany("AvailabilitySlots")
+                        .HasForeignKey("TutorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tutor");
+                });
+
             modelBuilder.Entity("LinguaFlow.Models.TutorFee", b =>
                 {
                     b.HasOne("LinguaFlow.Models.Enrollment", "Enrollment")
@@ -701,6 +742,8 @@ namespace Linguaflow.DAL.Migrations
 
             modelBuilder.Entity("LinguaFlow.Models.Tutor", b =>
                 {
+                    b.Navigation("AvailabilitySlots");
+
                     b.Navigation("Enrollments");
 
                     b.Navigation("TutorFees");
