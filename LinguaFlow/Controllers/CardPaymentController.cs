@@ -33,29 +33,32 @@ namespace LinguaFlowUI.Controllers
         /// <summary>The student chose to pay by card: send them to the provider's payment page.</summary>
         [Authorize(Roles = "Student")]
         [HttpPost]
-        public async Task<IActionResult> Pay(int enrollmentId)
+        public async Task<IActionResult> Pay(int paymentId)
         {
             var student = _studentService.GetByEmail(User.Identity?.Name ?? string.Empty);
-            var enrollment = _enrollmentService.GetById(enrollmentId);
+            var enrollment = _enrollmentService.GetByPaymentId(paymentId);
 
-            // Another student's enrollment looks the same as one that does not exist.
+            // Another student's payment looks the same as one that does not exist.
             if (student == null || enrollment == null || enrollment.StudentId != student.Id)
                 return NotFound();
 
+            var payment = enrollment.Payments.Single(p => p.Id == paymentId);
+
             if (!_gateway.IsConfigured
-                || enrollment.Status != EnrollmentStatus.PendingConfirmation
-                || enrollment.Payment?.Status != PaymentStatus.Pending)
+                || enrollment.Status == EnrollmentStatus.Cancelled
+                || payment.Status != PaymentStatus.Pending)
             {
-                TempData["ErrorMessage"] = "This enrollment cannot be paid by card.";
+                TempData["ErrorMessage"] = "This payment cannot be made by card.";
                 return RedirectToAction("MyCourses", "StudentPanel");
             }
 
             var back = Url.Action("MyCourses", "StudentPanel", null, Request.Scheme)!;
+            var period = payment.PeriodEnd?.ToString(" - MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
 
             var url = await _gateway.CreateCheckoutAsync(new CardCheckout(
-                enrollment.Payment.Id,
-                $"{enrollment.Course.Title} (includes GST and retail sales tax)",
-                PaymentService.ToCents(enrollment.Payment.Amount),
+                payment.Id,
+                $"{enrollment.Course.Title}{period} (includes GST and retail sales tax)",
+                PaymentService.ToCents(payment.Amount),
                 PaymentService.CardCurrency,
                 student.Email,
                 back + "?card=done",
@@ -93,7 +96,7 @@ namespace LinguaFlowUI.Controllers
             switch (_paymentService.RecordCardPayment(confirmed.PaymentId, confirmed.AmountInCents, confirmed.Currency))
             {
                 case MarkPaidOutcome.Updated:
-                    await _notifications.SendPaymentReceivedAsync(_paymentService.GetEnrollmentId(confirmed.PaymentId));
+                    await _notifications.SendPaymentReceivedAsync(confirmed.PaymentId);
                     break;
 
                 case MarkPaidOutcome.AmountMismatch:

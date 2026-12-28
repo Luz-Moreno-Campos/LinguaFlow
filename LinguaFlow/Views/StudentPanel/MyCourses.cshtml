@@ -59,28 +59,33 @@
                             }
                         </td>
                         <td>
-                            @if (c.PaymentReceived)
+                            @foreach (var p in c.Payments)
                             {
-                                <span class="badge bg-success">Received</span>
+                                <div class="mb-2">
+                                    <div class="small fw-semibold">@p.Label</div>
+                                    @if (p.Received)
+                                    {
+                                        <span class="badge bg-success">Received</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark">Waiting for payment</span>
+                                    }
+                                    <span class="small text-muted ms-1">$@p.Amount.ToString("N2")</span>
+                                    @if (p.CanPayByCard)
+                                    {
+                                        <form asp-controller="CardPayment" asp-action="Pay" method="post" class="mt-1">
+                                            <input type="hidden" name="paymentId" value="@p.PaymentId" />
+                                            <button type="submit" class="btn btn-primary btn-sm fw-semibold">Pay by card</button>
+                                        </form>
+                                    }
+                                </div>
                             }
-                            else
-                            {
-                                <span class="badge bg-warning text-dark">Waiting for payment</span>
-                            }
-                            <div class="small text-muted">$@c.Amount.ToString("N2")</div>
                         </td>
                         <td>
                             @if (c.Status == "PendingConfirmation" || c.Status == "Pending Confirmation" || c.Status == "Pending")
                             {
                                 <div class="d-flex gap-2">
-                                    @if (c.CanPayByCard)
-                                    {
-                                        <form asp-controller="CardPayment" asp-action="Pay" method="post">
-                                            <input type="hidden" name="enrollmentId" value="@c.EnrollmentId" />
-                                            <button type="submit" class="btn btn-primary btn-sm fw-semibold">Pay by card</button>
-                                        </form>
-                                    }
-
                                     <button type="button"
                                             class="btn btn-outline-danger btn-sm fw-semibold"
                                             data-bs-toggle="modal"

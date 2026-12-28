@@ -269,20 +269,32 @@ namespace Linguaflow.DAL
                 .HasForeignKey(tf => tf.TutorId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // ENROLLMENT - TUTOR FEE (1:1)
+            // ENROLLMENT - TUTOR FEE (1:N: one fee for each payment)
             modelBuilder.Entity<TutorFee>()
                  .HasOne(tf => tf.Enrollment)
-                 .WithOne(e => e.TutorFee)
-                 .HasForeignKey<TutorFee>(tf => tf.EnrollmentId)
+                 .WithMany(e => e.TutorFees)
+                 .HasForeignKey(tf => tf.EnrollmentId)
                  .OnDelete(DeleteBehavior.Restrict);
 
+            // PAYMENT - TUTOR FEE (1:1)
+            modelBuilder.Entity<TutorFee>()
+                 .HasOne(tf => tf.Payment)
+                 .WithOne(p => p.TutorFee)
+                 .HasForeignKey<TutorFee>(tf => tf.PaymentId)
+                 .OnDelete(DeleteBehavior.Restrict);
 
-            // ENROLLMENT - PAYMENT (1:1)
+            // ENROLLMENT - PAYMENT (1:N: the first payment, then one invoice for each later month)
             modelBuilder.Entity<Payment>()
                 .HasOne(p => p.Enrollment)
-                .WithOne(e => e.Payment)
-                .HasForeignKey<Payment>(p => p.EnrollmentId)
+                .WithMany(e => e.Payments)
+                .HasForeignKey(p => p.EnrollmentId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // A calendar month is charged once: two payments of an enrollment cannot end on the same day.
+            modelBuilder.Entity<Payment>()
+                .HasIndex(p => new { p.EnrollmentId, p.PeriodEnd })
+                .IsUnique()
+                .HasFilter("[PeriodEnd] IS NOT NULL");
 
         }
     }

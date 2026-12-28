@@ -34,6 +34,13 @@ namespace Linguaflow.DAL
                 .FirstOrDefault(p => p.Id == id);
         }
 
+        /// <summary>Saves new payments (each with its tutor fee) together: all of them or none.</summary>
+        public void AddRange(IEnumerable<Payment> payments)
+        {
+            _context.Payments.AddRange(payments);
+            _context.SaveChanges();
+        }
+
         public void Save()
         {
             _context.SaveChanges();

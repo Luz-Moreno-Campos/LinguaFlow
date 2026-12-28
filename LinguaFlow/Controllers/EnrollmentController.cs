@@ -207,8 +207,8 @@ namespace LinguaFlowUI.Controllers
                 Course = course,
                 FirstClassDate = enrollment.FirstClassDate,
                 Lessons = WeeklySchedule.DescribeLessons(enrollment.Lessons),
-                Amount = enrollment.Payment.Amount,
-                PeriodStart = enrollment.Payment.PeriodStart
+                Amount = enrollment.FirstPayment!.Amount,
+                PeriodStart = enrollment.FirstPayment.PeriodStart
             };
 
             return View(vm);
@@ -232,8 +232,13 @@ namespace LinguaFlowUI.Controllers
                 Status = e.Status,
                 FirstClassDate = e.FirstClassDate,
                 Lessons = WeeklySchedule.DescribeLessons(e.Lessons),
-                Payment = e.Payment?.Amount ?? 0,
-                TutorFee = e.TutorFee?.FeeAmount ?? 0,
+                Payments = e.Payments.OrderBy(p => p.Id).Select(p => new EnrollmentPaymentRowViewModel
+                {
+                    Label = PaymentLabel(p),
+                    Amount = p.Amount,
+                    Status = p.Status,
+                    TutorFee = e.TutorFees.Where(f => f.PaymentId == p.Id).Sum(f => f.FeeAmount)
+                }).ToList(),
                 History = e.StatusChanges
                     .OrderByDescending(c => c.ChangedAt)
                     .Select(c => new StatusChangeViewModel
@@ -277,5 +282,9 @@ namespace LinguaFlowUI.Controllers
 
             return RedirectToAction("Index");
         }
+
+        /// <summary>The month a payment covers, for example "March 2026"; payments made before billing by the hour have none.</summary>
+        private static string PaymentLabel(Payment payment)
+            => payment.PeriodEnd?.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "Payment";
     }
 }

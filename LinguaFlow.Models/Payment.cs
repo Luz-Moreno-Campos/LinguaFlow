@@ -42,6 +42,9 @@ namespace LinguaFlow.Models
         public DateTime CreatedAt { get; set; } 
 
         public DateTime? PaidAt { get; set; }
+
+        /// <summary>The tutor's fee for this payment.</summary>
+        public TutorFee? TutorFee { get; set; }
     }
 }
 

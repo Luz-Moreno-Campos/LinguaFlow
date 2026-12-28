@@ -201,12 +201,13 @@ namespace LinguaFlow.Tests
                 var student = await context.Students.SingleAsync(s => s.Email == StudentEmail);
                 var tutor = await context.Tutors.FirstAsync();
                 var course = await context.Courses.FirstAsync();
+                var fee = new TutorFee { TutorId = tutor.Id, FeeAmount = 60m, Status = "Pending", CreatedAt = DateTime.UtcNow };
                 var enrollment = new Enrollment
                 {
                     StudentId = student.Id, TutorId = tutor.Id, CourseId = course.Id,
                     Status = EnrollmentStatus.PendingConfirmation,
-                    Payment = new Payment { Amount = 112m, Subtotal = 100m, GstAmount = 5m, RstAmount = 7m, Status = "Pending", Method = "Pending", CreatedAt = DateTime.UtcNow },
-                    TutorFee = new TutorFee { TutorId = tutor.Id, FeeAmount = 60m, Status = "Pending", CreatedAt = DateTime.UtcNow }
+                    Payments = { new Payment { Amount = 112m, Subtotal = 100m, GstAmount = 5m, RstAmount = 7m, Status = "Pending", Method = "Pending", CreatedAt = DateTime.UtcNow, TutorFee = fee } },
+                    TutorFees = { fee }
                 };
                 context.Enrollments.Add(enrollment);
                 await context.SaveChangesAsync();

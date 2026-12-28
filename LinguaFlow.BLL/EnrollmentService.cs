@@ -6,9 +6,6 @@ namespace LinguaFlow.BLL
 {
     public class EnrollmentService
     {
-        /// <summary>Share of the course price that goes to the tutor.</summary>
-        public const decimal TutorFeeRate = 0.60m;
-
         private const string LegacyPendingStatus = "Pending Confirmation";
 
         private readonly EnrollmentRepository _enrollmentRepo;
@@ -39,6 +36,11 @@ namespace LinguaFlow.BLL
         public List<Enrollment> GetByStudentId(int studentId)
         {
             return _enrollmentRepo.GetByStudentId(studentId);
+        }
+
+        public Enrollment? GetByPaymentId(int paymentId)
+        {
+            return _enrollmentRepo.GetByPaymentId(paymentId);
         }
 
         public List<Enrollment> GetByTutorId(int tutorId)
@@ -117,8 +119,7 @@ namespace LinguaFlow.BLL
         {
             var enrolledOn = WinnipegTime.DateOf(new DateTimeOffset(now, TimeSpan.Zero));
             var period = BillingCalendar.FirstPeriod(enrolledOn, lessons);
-            var subtotal = Math.Round(period.Hours * course.HourlyRate, 2, MidpointRounding.AwayFromZero);
-            var price = PriceBreakdown.For(subtotal);
+            var payment = PaymentFactory.Create(tutorId, period.FirstClassDate, period.PeriodEnd, period.Hours, course.HourlyRate, now);
 
             return new Enrollment
             {
@@ -128,27 +129,8 @@ namespace LinguaFlow.BLL
                 EnrollmentDate = now,
                 FirstClassDate = period.FirstClassDate,
                 Status = EnrollmentStatus.PendingConfirmation,
-                Payment = new Payment
-                {
-                    Amount = price.Total,
-                    Subtotal = price.Subtotal,
-                    GstAmount = price.Gst,
-                    RstAmount = price.Rst,
-                    PeriodStart = period.FirstClassDate,
-                    PeriodEnd = period.PeriodEnd,
-                    Hours = period.Hours,
-                    HourlyRate = course.HourlyRate,
-                    Status = "Pending",
-                    Method = "Pending",
-                    CreatedAt = now
-                },
-                TutorFee = new TutorFee
-                {
-                    TutorId = tutorId,
-                    FeeAmount = Math.Round(subtotal * TutorFeeRate, 2),
-                    Status = "Pending",
-                    CreatedAt = now
-                },
+                Payments = new List<Payment> { payment },
+                TutorFees = new List<TutorFee> { payment.TutorFee! },
                 Lessons = lessons
                     .Select(l => new EnrollmentLesson { Day = l.Day, StartMinute = l.StartMinute, DurationMinutes = l.DurationMinutes })
                     .ToList()

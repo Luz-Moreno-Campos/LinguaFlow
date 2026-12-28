@@ -28,15 +28,15 @@ namespace LinguaFlow.Tests
             var enrollment = EnrollOn(db, "2026-03-04T12:00:00-06:00", db.Business, Lesson(DayOfWeek.Monday));
 
             Assert.Equal(new DateOnly(2026, 3, 9), enrollment.FirstClassDate);
-            Assert.Equal(new DateOnly(2026, 3, 9), enrollment.Payment.PeriodStart);
-            Assert.Equal(new DateOnly(2026, 3, 31), enrollment.Payment.PeriodEnd);
-            Assert.Equal(4m, enrollment.Payment.Hours);
-            Assert.Equal(200m, enrollment.Payment.HourlyRate);
-            Assert.Equal(800m, enrollment.Payment.Subtotal);
-            Assert.Equal(40m, enrollment.Payment.GstAmount);
-            Assert.Equal(56m, enrollment.Payment.RstAmount);
-            Assert.Equal(896m, enrollment.Payment.Amount);
-            Assert.Equal(480m, enrollment.TutorFee.FeeAmount);   // 60% of the price before tax
+            Assert.Equal(new DateOnly(2026, 3, 9), enrollment.FirstPayment!.PeriodStart);
+            Assert.Equal(new DateOnly(2026, 3, 31), enrollment.FirstPayment!.PeriodEnd);
+            Assert.Equal(4m, enrollment.FirstPayment!.Hours);
+            Assert.Equal(200m, enrollment.FirstPayment!.HourlyRate);
+            Assert.Equal(800m, enrollment.FirstPayment!.Subtotal);
+            Assert.Equal(40m, enrollment.FirstPayment!.GstAmount);
+            Assert.Equal(56m, enrollment.FirstPayment!.RstAmount);
+            Assert.Equal(896m, enrollment.FirstPayment!.Amount);
+            Assert.Equal(480m, enrollment.TutorFees.Single().FeeAmount);   // 60% of the price before tax
         }
 
         [Fact]
@@ -48,8 +48,8 @@ namespace LinguaFlow.Tests
             var enrollment = EnrollOn(db, "2026-02-25T12:00:00-06:00", db.Business, Lesson(DayOfWeek.Monday));
 
             Assert.Equal(new DateOnly(2026, 3, 2), enrollment.FirstClassDate);
-            Assert.Equal(5m, enrollment.Payment.Hours);
-            Assert.Equal(1000m, enrollment.Payment.Subtotal);
+            Assert.Equal(5m, enrollment.FirstPayment!.Hours);
+            Assert.Equal(1000m, enrollment.FirstPayment!.Subtotal);
         }
 
         [Fact]
@@ -61,9 +61,9 @@ namespace LinguaFlow.Tests
             var enrollment = EnrollOn(db, "2026-12-22T12:00:00-06:00", db.Business, Lesson(DayOfWeek.Friday), Lesson(DayOfWeek.Wednesday));
 
             Assert.Equal(new DateOnly(2026, 12, 30), enrollment.FirstClassDate);
-            Assert.Equal(new DateOnly(2026, 12, 30), enrollment.Payment.PeriodStart);
+            Assert.Equal(new DateOnly(2026, 12, 30), enrollment.FirstPayment!.PeriodStart);
             // Only Wednesday December 30 and Thursday... Friday January 1 is next month, so December has one class left.
-            Assert.Equal(1m, enrollment.Payment.Hours);
+            Assert.Equal(1m, enrollment.FirstPayment!.Hours);
         }
 
         [Fact]
@@ -75,8 +75,8 @@ namespace LinguaFlow.Tests
             var enrollment = EnrollOn(db, "2026-10-20T12:00:00-05:00", db.Business, Lesson(DayOfWeek.Monday));
 
             Assert.Equal(new DateOnly(2026, 10, 26), enrollment.FirstClassDate);
-            Assert.Equal(1m, enrollment.Payment.Hours);
-            Assert.Equal(new DateOnly(2026, 10, 31), enrollment.Payment.PeriodEnd);
+            Assert.Equal(1m, enrollment.FirstPayment!.Hours);
+            Assert.Equal(new DateOnly(2026, 10, 31), enrollment.FirstPayment!.PeriodEnd);
         }
 
         [Fact]
@@ -88,8 +88,8 @@ namespace LinguaFlow.Tests
             var enrollment = EnrollOn(db, "2026-12-29T12:00:00-06:00", db.Business, Lesson(DayOfWeek.Monday));
 
             Assert.Equal(new DateOnly(2027, 1, 4), enrollment.FirstClassDate);
-            Assert.Equal(new DateOnly(2027, 1, 31), enrollment.Payment.PeriodEnd);
-            Assert.Equal(4m, enrollment.Payment.Hours);
+            Assert.Equal(new DateOnly(2027, 1, 31), enrollment.FirstPayment!.PeriodEnd);
+            Assert.Equal(4m, enrollment.FirstPayment!.Hours);
         }
 
         [Fact]
@@ -101,8 +101,8 @@ namespace LinguaFlow.Tests
             var enrollment = EnrollOn(db, "2026-03-04T12:00:00-06:00", db.Business,
                 Lesson(DayOfWeek.Monday, 10, 90), Lesson(DayOfWeek.Wednesday, 14, 120));
 
-            Assert.Equal(12m, enrollment.Payment.Hours);
-            Assert.Equal(2400m, enrollment.Payment.Subtotal);
+            Assert.Equal(12m, enrollment.FirstPayment!.Hours);
+            Assert.Equal(2400m, enrollment.FirstPayment!.Subtotal);
         }
 
         [Fact]
@@ -113,9 +113,9 @@ namespace LinguaFlow.Tests
             // The travel course costs $100.55 an hour. Three Wednesdays (March 11, 18, 25) at 1.5 hours is 4.5 hours: 4.5 x 100.55 = 452.475, which rounds to 452.48.
             var enrollment = EnrollOn(db, "2026-03-04T12:00:00-06:00", db.Travel, Lesson(DayOfWeek.Wednesday, 10, 90));
 
-            Assert.Equal(4.5m, enrollment.Payment.Hours);
-            Assert.Equal(452.48m, enrollment.Payment.Subtotal);
-            Assert.Equal(enrollment.Payment.Subtotal + enrollment.Payment.GstAmount + enrollment.Payment.RstAmount, enrollment.Payment.Amount);
+            Assert.Equal(4.5m, enrollment.FirstPayment!.Hours);
+            Assert.Equal(452.48m, enrollment.FirstPayment!.Subtotal);
+            Assert.Equal(enrollment.FirstPayment!.Subtotal + enrollment.FirstPayment!.GstAmount + enrollment.FirstPayment!.RstAmount, enrollment.FirstPayment!.Amount);
         }
 
         [Fact]
@@ -138,7 +138,7 @@ namespace LinguaFlow.Tests
             var enrollment = EnrollOn(db, "2026-03-02T10:00:00-06:00", db.Business, Lesson(DayOfWeek.Monday));
 
             Assert.Equal(new DateOnly(2026, 3, 9), enrollment.FirstClassDate);
-            Assert.Equal(4m, enrollment.Payment.Hours);   // Mondays 9, 16, 23 and 30
+            Assert.Equal(4m, enrollment.FirstPayment!.Hours);   // Mondays 9, 16, 23 and 30
         }
 
         [Fact]

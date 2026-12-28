@@ -252,8 +252,9 @@ namespace Linguaflow.DAL.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EnrollmentId")
-                        .IsUnique();
+                    b.HasIndex("EnrollmentId", "PeriodEnd")
+                        .IsUnique()
+                        .HasFilter("[PeriodEnd] IS NOT NULL");
 
                     b.ToTable("Payments");
                 });
@@ -380,6 +381,9 @@ namespace Linguaflow.DAL.Migrations
                     b.Property<DateTime?>("PaidAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("PaymentId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -390,7 +394,9 @@ namespace Linguaflow.DAL.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EnrollmentId")
+                    b.HasIndex("EnrollmentId");
+
+                    b.HasIndex("PaymentId")
                         .IsUnique();
 
                     b.HasIndex("TutorId");
@@ -667,8 +673,8 @@ namespace Linguaflow.DAL.Migrations
             modelBuilder.Entity("LinguaFlow.Models.Payment", b =>
                 {
                     b.HasOne("LinguaFlow.Models.Enrollment", "Enrollment")
-                        .WithOne("Payment")
-                        .HasForeignKey("LinguaFlow.Models.Payment", "EnrollmentId")
+                        .WithMany("Payments")
+                        .HasForeignKey("EnrollmentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -700,8 +706,14 @@ namespace Linguaflow.DAL.Migrations
             modelBuilder.Entity("LinguaFlow.Models.TutorFee", b =>
                 {
                     b.HasOne("LinguaFlow.Models.Enrollment", "Enrollment")
+                        .WithMany("TutorFees")
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LinguaFlow.Models.Payment", "Payment")
                         .WithOne("TutorFee")
-                        .HasForeignKey("LinguaFlow.Models.TutorFee", "EnrollmentId")
+                        .HasForeignKey("LinguaFlow.Models.TutorFee", "PaymentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -712,6 +724,8 @@ namespace Linguaflow.DAL.Migrations
                         .IsRequired();
 
                     b.Navigation("Enrollment");
+
+                    b.Navigation("Payment");
 
                     b.Navigation("Tutor");
                 });
@@ -776,18 +790,21 @@ namespace Linguaflow.DAL.Migrations
                 {
                     b.Navigation("Lessons");
 
-                    b.Navigation("Payment")
-                        .IsRequired();
+                    b.Navigation("Payments");
 
                     b.Navigation("StatusChanges");
 
-                    b.Navigation("TutorFee")
-                        .IsRequired();
+                    b.Navigation("TutorFees");
                 });
 
             modelBuilder.Entity("LinguaFlow.Models.Language", b =>
                 {
                     b.Navigation("Tutors");
+                });
+
+            modelBuilder.Entity("LinguaFlow.Models.Payment", b =>
+                {
+                    b.Navigation("TutorFee");
                 });
 
             modelBuilder.Entity("LinguaFlow.Models.Student", b =>

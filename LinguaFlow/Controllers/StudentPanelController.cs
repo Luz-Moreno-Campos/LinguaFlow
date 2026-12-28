@@ -44,13 +44,18 @@ namespace LinguaFlowUI.Controllers
                 TutorName = e.Tutor.FirstName + " " + e.Tutor.LastName,
                 EnrollmentDate = e.EnrollmentDate,
                 Status = e.Status,
-                PaymentReceived = e.Payment?.Status == PaymentStatus.Paid,
-                Amount = e.Payment?.Amount ?? 0m,
+                Payments = e.Payments.OrderBy(p => p.Id).Select(p => new StudentPaymentViewModel
+                {
+                    PaymentId = p.Id,
+                    Label = p.PeriodEnd?.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "Payment",
+                    Amount = p.Amount,
+                    Received = p.Status == PaymentStatus.Paid,
+                    CanPayByCard = _gateway.IsConfigured
+                        && e.Status != EnrollmentStatus.Cancelled
+                        && p.Status == PaymentStatus.Pending
+                }).ToList(),
                 FirstClassDate = e.FirstClassDate,
                 Lessons = WeeklySchedule.DescribeLessons(e.Lessons),
-                CanPayByCard = _gateway.IsConfigured
-                    && e.Status == EnrollmentStatus.PendingConfirmation
-                    && e.Payment?.Status == PaymentStatus.Pending
             }).ToList();
 
             return View(vm);

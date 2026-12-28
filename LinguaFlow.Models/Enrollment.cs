@@ -28,8 +28,16 @@ namespace LinguaFlow.Models
 
         public string Status { get; set; } = "Active";
 
-        public Payment Payment { get; set; }
-        public TutorFee TutorFee { get; set; }
+        /// <summary>
+        /// What the student is charged: the first payment, then one invoice for each later calendar month.
+        /// </summary>
+        public ICollection<Payment> Payments { get; set; } = new List<Payment>();
+
+        /// <summary>The tutor's fee for each payment.</summary>
+        public ICollection<TutorFee> TutorFees { get; set; } = new List<TutorFee>();
+
+        /// <summary>The first payment, made when the student enrolled.</summary>
+        public Payment? FirstPayment => Payments.OrderBy(p => p.Id).FirstOrDefault();
 
         /// <summary>The weekly lessons the student picked from the tutor's schedule.</summary>
         public ICollection<EnrollmentLesson> Lessons { get; set; } = new List<EnrollmentLesson>();

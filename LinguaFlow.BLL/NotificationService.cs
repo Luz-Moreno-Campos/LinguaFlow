@@ -30,48 +30,41 @@ namespace LinguaFlow.BLL
             _logger = logger;
         }
 
-        /// <summary>The code the student writes on the e-transfer so the admin can match it to an enrollment.</summary>
+        /// <summary>
+        /// The code the student writes on the e-transfer so the admin can match it to an enrollment. The first payment
+        /// uses it as it is; each monthly invoice adds its month ("LF-00012-202603").
+        /// </summary>
         public static string ReferenceFor(int enrollmentId)
         {
             return "LF-" + enrollmentId.ToString("D5", CultureInfo.InvariantCulture);
+        }
+
+        public static string ReferenceFor(Enrollment e, Payment payment)
+        {
+            if (e.FirstPayment?.Id == payment.Id || payment.PeriodEnd == null)
+            {
+                return ReferenceFor(e.Id);
+            }
+
+            return ReferenceFor(e.Id) + "-" + payment.PeriodEnd.Value.ToString("yyyyMM", CultureInfo.InvariantCulture);
         }
 
         /// <summary>After enrolling: the payment details go to the student and a heads-up goes to the tutor.</summary>
         public async Task SendEnrollmentRequestedAsync(int enrollmentId)
         {
             var e = _enrollments.GetById(enrollmentId);
-            if (e == null) return;
+            if (e == null || e.FirstPayment == null) return;
 
-            var reference = ReferenceFor(e.Id);
-            var price = new PriceBreakdown(e.Payment.Subtotal, e.Payment.GstAmount, e.Payment.RstAmount);
+            var payment = e.FirstPayment;
+            var reference = ReferenceFor(e, payment);
 
             var student = new StringBuilder();
             student.Append($"<p>Hi {H(e.Student.FirstName)},</p>");
             student.Append($"<p>Thank you for enrolling in <strong>{H(e.Course.Title)}</strong> with {H(e.Tutor.FirstName)} {H(e.Tutor.LastName)}. ");
             student.Append("To complete your enrollment, please make your payment.</p>");
-            student.Append(LessonsBlock(e));
-            student.Append("<h3>Amount to pay</h3>");
-            student.Append("<table cellpadding=\"4\">");
-            student.Append($"<tr><td>{H(PriceLabel(e.Payment))}</td><td align=\"right\">{Money(price.Subtotal)}</td></tr>");
-            student.Append($"<tr><td>GST ({Percent(PriceBreakdown.GstRate)})</td><td align=\"right\">{Money(price.Gst)}</td></tr>");
-            student.Append($"<tr><td>Retail sales tax ({Percent(PriceBreakdown.RstRate)})</td><td align=\"right\">{Money(price.Rst)}</td></tr>");
-            student.Append($"<tr><td><strong>Total</strong></td><td align=\"right\"><strong>{Money(price.Total)}</strong></td></tr>");
-            student.Append("</table>");
-            student.Append("<h3>Pay by e-transfer or bank transfer</h3>");
-            student.Append("<table cellpadding=\"4\">");
-            student.Append($"<tr><td>E-transfer to</td><td>{H(_instructions.PaymentsEmail)}</td></tr>");
-            student.Append($"<tr><td>Account holder</td><td>{H(_instructions.AccountHolder)}</td></tr>");
-            student.Append($"<tr><td>Institution</td><td>{H(_instructions.Institution)}</td></tr>");
-            student.Append($"<tr><td>Transit</td><td>{H(_instructions.Transit)}</td></tr>");
-            student.Append($"<tr><td>Account number</td><td>{H(_instructions.AccountNumber)}</td></tr>");
-            student.Append($"<tr><td>Reference (please include it)</td><td><strong>{reference}</strong></td></tr>");
-            student.Append("</table>");
-            if (_gateway.IsConfigured)
-            {
-                student.Append("<h3>Or pay by debit or credit card</h3>");
-                student.Append("<p>Sign in, open <strong>My Courses</strong> and click <strong>Pay by card</strong>. ");
-                student.Append("The payment is checked automatically and your enrollment is confirmed right away, so you do not need to send a receipt.</p>");
-            }
+            student.Append(LessonsBlock(e, payment, showStart: true));
+            student.Append(AmountToPay(payment));
+            student.Append(HowToPay(reference, confirmsEnrollment: true));
 
             student.Append("<h3>What happens next (e-transfer or bank transfer)</h3>");
             student.Append("<ol>");
@@ -91,24 +84,68 @@ namespace LinguaFlow.BLL
                     $"<p>{H(e.Student.FirstName)} {H(e.Student.LastName)} requested <strong>{H(e.Course.Title)}</strong> with you. " +
                     "The enrollment is waiting for the student's payment. " +
                     "You will get another email when it is confirmed, and then you should contact the student within 24 hours to schedule the first lesson.</p>" +
-                    LessonsBlock(e, includeCharged: false);
+                    LessonsBlock(e, payment, showStart: true, includeCharged: false);
 
                 await SafeSendAsync(e.Tutor.Email, $"New enrollment request: {e.Course.Title}", tutor);
             }
         }
 
-        /// <summary>After the admin records the payment: the student and the tutor are told the enrollment is confirmed.</summary>
-        public async Task SendPaymentReceivedAsync(int enrollmentId)
+        /// <summary>A monthly invoice: the student gets the month's classes, the amount and how to pay.</summary>
+        public async Task SendInvoiceAsync(int paymentId)
         {
-            var e = _enrollments.GetById(enrollmentId);
-            if (e == null) return;
+            var e = _enrollments.GetByPaymentId(paymentId);
+            var payment = e?.Payments.FirstOrDefault(p => p.Id == paymentId);
+            if (e == null || payment == null) return;
+
+            var reference = ReferenceFor(e, payment);
+            var month = MonthName(payment);
+
+            var student = new StringBuilder();
+            student.Append($"<p>Hi {H(e.Student.FirstName)},</p>");
+            student.Append($"<p>Here is your invoice for <strong>{H(month)}</strong> for <strong>{H(e.Course.Title)}</strong> with {H(e.Tutor.FirstName)} {H(e.Tutor.LastName)}.</p>");
+            student.Append(LessonsBlock(e, payment, showStart: false));
+            student.Append(AmountToPay(payment));
+            student.Append(HowToPay(reference, confirmsEnrollment: false));
+            student.Append("<h3>What happens next (e-transfer or bank transfer)</h3>");
+            student.Append("<ol>");
+            student.Append("<li>Make the payment.</li>");
+            student.Append("<li><strong>Reply to this email with your payment receipt</strong> (a screenshot or PDF is fine).</li>");
+            student.Append("<li>We check the payment and email you to confirm that we received it.</li>");
+            student.Append("</ol>");
+            student.Append($"<p>{H(_instructions.SchoolName)}</p>");
+
+            await SafeSendAsync(e.Student.Email, $"Invoice for {month}: {e.Course.Title} ({reference})", student.ToString());
+        }
+
+        /// <summary>After the admin records a payment: the student is told it was received. The first payment also confirms the enrollment.</summary>
+        public async Task SendPaymentReceivedAsync(int paymentId)
+        {
+            var e = _enrollments.GetByPaymentId(paymentId);
+            var payment = e?.Payments.FirstOrDefault(p => p.Id == paymentId);
+            if (e == null || payment == null) return;
+
+            var reference = ReferenceFor(e, payment);
+
+            if (e.FirstPayment!.Id != payment.Id)
+            {
+                var month = MonthName(payment);
+                var receipt =
+                    $"<p>Hi {H(e.Student.FirstName)},</p>" +
+                    $"<p>We received your payment of <strong>{Money(payment.Amount)}</strong> ({H(reference)}) " +
+                    $"for <strong>{H(e.Course.Title)}</strong> in {H(month)}. Thank you.</p>" +
+                    LessonsBlock(e, payment, showStart: false) +
+                    $"<p>{H(_instructions.SchoolName)}</p>";
+
+                await SafeSendAsync(e.Student.Email, $"Payment received for {month}", receipt);
+                return;
+            }
 
             var student =
                 $"<p>Hi {H(e.Student.FirstName)},</p>" +
-                $"<p>We received your payment of <strong>{Money(e.Payment.Amount)}</strong> ({H(NotificationService.ReferenceFor(e.Id))}). " +
+                $"<p>We received your payment of <strong>{Money(payment.Amount)}</strong> ({H(reference)}). " +
                 $"Your enrollment in <strong>{H(e.Course.Title)}</strong> is confirmed.</p>" +
                 $"<p>Your instructor is {H(e.Tutor.FirstName)} {H(e.Tutor.LastName)}. You will receive an email with the link to connect to your lesson.</p>" +
-                LessonsBlock(e) +
+                LessonsBlock(e, payment, showStart: true) +
                 $"<p>{H(_instructions.SchoolName)}</p>";
 
             await SafeSendAsync(e.Student.Email, "Your enrollment is confirmed", student);
@@ -119,17 +156,60 @@ namespace LinguaFlow.BLL
                     $"<p>Hi {H(e.Tutor.FirstName)},</p>" +
                     $"<p>The enrollment of {H(e.Student.FirstName)} {H(e.Student.LastName)} in <strong>{H(e.Course.Title)}</strong> is confirmed and paid. " +
                     $"Please contact the student at {H(e.Student.Email)} within 24 hours to schedule the first lesson.</p>" +
-                    LessonsBlock(e, includeCharged: false);
+                    LessonsBlock(e, payment, showStart: true, includeCharged: false);
 
                 await SafeSendAsync(e.Tutor.Email, $"Enrollment confirmed: {e.Course.Title}", tutor);
             }
         }
 
+        private static string AmountToPay(Payment payment)
+        {
+            var price = new PriceBreakdown(payment.Subtotal, payment.GstAmount, payment.RstAmount);
+            var html = new StringBuilder();
+            html.Append("<h3>Amount to pay</h3>");
+            html.Append("<table cellpadding=\"4\">");
+            html.Append($"<tr><td>{H(PriceLabel(payment))}</td><td align=\"right\">{Money(price.Subtotal)}</td></tr>");
+            html.Append($"<tr><td>GST ({Percent(PriceBreakdown.GstRate)})</td><td align=\"right\">{Money(price.Gst)}</td></tr>");
+            html.Append($"<tr><td>Retail sales tax ({Percent(PriceBreakdown.RstRate)})</td><td align=\"right\">{Money(price.Rst)}</td></tr>");
+            html.Append($"<tr><td><strong>Total</strong></td><td align=\"right\"><strong>{Money(price.Total)}</strong></td></tr>");
+            html.Append("</table>");
+            return html.ToString();
+        }
+
+        private string HowToPay(string reference, bool confirmsEnrollment)
+        {
+            var html = new StringBuilder();
+            html.Append("<h3>Pay by e-transfer or bank transfer</h3>");
+            html.Append("<table cellpadding=\"4\">");
+            html.Append($"<tr><td>E-transfer to</td><td>{H(_instructions.PaymentsEmail)}</td></tr>");
+            html.Append($"<tr><td>Account holder</td><td>{H(_instructions.AccountHolder)}</td></tr>");
+            html.Append($"<tr><td>Institution</td><td>{H(_instructions.Institution)}</td></tr>");
+            html.Append($"<tr><td>Transit</td><td>{H(_instructions.Transit)}</td></tr>");
+            html.Append($"<tr><td>Account number</td><td>{H(_instructions.AccountNumber)}</td></tr>");
+            html.Append($"<tr><td>Reference (please include it)</td><td><strong>{reference}</strong></td></tr>");
+            html.Append("</table>");
+
+            if (_gateway.IsConfigured)
+            {
+                html.Append("<h3>Or pay by debit or credit card</h3>");
+                html.Append("<p>Sign in, open <strong>My Courses</strong> and click <strong>Pay by card</strong>. ");
+                html.Append(confirmsEnrollment
+                    ? "The payment is checked automatically and your enrollment is confirmed right away, so you do not need to send a receipt.</p>"
+                    : "The payment is checked automatically, so you do not need to send a receipt.</p>");
+            }
+
+            return html.ToString();
+        }
+
+        private static string MonthName(Payment payment)
+            => (payment.PeriodEnd ?? DateOnly.FromDateTime(payment.CreatedAt)).ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+
         /// <summary>
-        /// The start date in large text, the weekly lessons, and the classes this payment covers date by date,
-        /// so the student knows exactly what they are charged for. Nothing is written for enrollments made before lessons existed.
+        /// For the first payment, the start date in large text; then the weekly lessons, and the classes this payment covers
+        /// date by date, so the student knows exactly what they are charged for. Nothing is written for enrollments made
+        /// before lessons existed.
         /// </summary>
-        private static string LessonsBlock(Enrollment e, bool includeCharged = true)
+        private static string LessonsBlock(Enrollment e, Payment payment, bool showStart, bool includeCharged = true)
         {
             if (e.FirstClassDate == null || e.Lessons.Count == 0)
             {
@@ -137,8 +217,17 @@ namespace LinguaFlow.BLL
             }
 
             var html = new StringBuilder();
-            html.Append($"<p style=\"font-size:1.15em\">Your first class is on <strong>{LongDate(e.FirstClassDate.Value)}</strong>.</p>");
-            html.Append("<p>Classes always start the week after you enroll. All times are Winnipeg time.</p>");
+
+            if (showStart)
+            {
+                html.Append($"<p style=\"font-size:1.15em\">Your first class is on <strong>{LongDate(e.FirstClassDate.Value)}</strong>.</p>");
+                html.Append("<p>Classes always start the week after you enroll. All times are Winnipeg time.</p>");
+            }
+            else
+            {
+                html.Append("<p>All times are Winnipeg time.</p>");
+            }
+
             html.Append("<h3>Your weekly lessons</h3><ul>");
 
             foreach (var line in WeeklySchedule.DescribeLessons(e.Lessons))
@@ -148,12 +237,12 @@ namespace LinguaFlow.BLL
 
             html.Append("</ul>");
 
-            if (includeCharged && e.Payment.PeriodStart != null && e.Payment.PeriodEnd != null)
+            if (includeCharged && payment.PeriodStart != null && payment.PeriodEnd != null)
             {
                 var lessons = e.Lessons.Select(l => new LessonInput(l.Day, l.StartMinute, l.DurationMinutes)).ToList();
-                var sessions = BillingCalendar.Sessions(lessons, e.Payment.PeriodStart.Value, e.Payment.PeriodEnd.Value);
+                var sessions = BillingCalendar.Sessions(lessons, payment.PeriodStart.Value, payment.PeriodEnd.Value);
 
-                html.Append($"<h3>Lessons you are paying for ({e.Payment.PeriodStart.Value.ToString("MMMM yyyy", CultureInfo.InvariantCulture)})</h3>");
+                html.Append($"<h3>Lessons you are paying for ({payment.PeriodStart.Value.ToString("MMMM yyyy", CultureInfo.InvariantCulture)})</h3>");
                 html.Append("<table cellpadding=\"4\">");
 
                 foreach (var session in sessions)
@@ -162,7 +251,7 @@ namespace LinguaFlow.BLL
                 }
 
                 html.Append("</table>");
-                html.Append($"<p>{H(PriceLabel(e.Payment))}. Each calendar month is charged separately, for the lessons scheduled in that month.</p>");
+                html.Append($"<p>{H(PriceLabel(payment))}. Each calendar month is charged separately, for the lessons scheduled in that month.</p>");
             }
 
             return html.ToString();

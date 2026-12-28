@@ -7,6 +7,46 @@
 <div class="container py-4">
     <h2 class="fw-bold mb-4">Payments</h2>
 
+    <h4 class="mb-3">Monthly invoices</h4>
+    <div class="card shadow-sm p-3 mb-5">
+        <p class="mb-3">
+            Each confirmed enrollment is charged once a month, for the classes of its weekly lessons in that month. Create the invoices
+            before the month starts: every student is emailed the classes, the amount and how to pay.
+            A month that a student's first payment already covers, and students who cancelled, are left out.
+        </p>
+        <form id="invoiceForm" asp-action="CreateInvoices" method="post" class="d-flex flex-wrap gap-2 align-items-center">
+            <label for="invoiceMonth" class="fw-semibold">Month</label>
+            <select id="invoiceMonth" name="month" class="form-select w-auto">
+                @foreach (var m in Model.InvoiceMonths)
+                {
+                    <option value="@m.Value" selected="@m.Selected">@m.Label</option>
+                }
+            </select>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#invoiceModal">Create invoices</button>
+        </form>
+    </div>
+
+    <div class="modal fade" id="invoiceModal" tabindex="-1" aria-labelledby="invoiceModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="invoiceModalLabel">Create the invoices?</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">
+                        Invoices for <strong id="invoiceModalMonth"></strong> will be created for every confirmed enrollment
+                        and emailed to the students now. This cannot be undone from this page.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Not now</button>
+                    <button type="submit" form="invoiceForm" class="btn btn-primary">Create and email the invoices</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <h4 class="mb-3">Student payments</h4>
     <div class="card shadow-sm p-3 mb-5">
         @if (!Model.Payments.Any())
@@ -20,6 +60,7 @@
                     <tr>
                         <th>Student</th>
                         <th>Course</th>
+                        <th>For</th>
                         <th>Amount</th>
                         <th>Status</th>
                         <th>Method</th>
@@ -32,6 +73,7 @@
                         <tr>
                             <td>@p.StudentName</td>
                             <td>@p.CourseTitle</td>
+                            <td>@p.Period</td>
                             <td>$@p.Amount.ToString("N2")</td>
                             <td>
                                 @if (p.Status == "Paid")
@@ -81,6 +123,7 @@
                         <th>Tutor</th>
                         <th>Student</th>
                         <th>Course</th>
+                        <th>For</th>
                         <th>Fee</th>
                         <th>Status</th>
                         <th style="width: 180px;"></th>
@@ -93,6 +136,7 @@
                             <td>@f.TutorName</td>
                             <td>@f.StudentName</td>
                             <td>@f.CourseTitle</td>
+                            <td>@f.Period</td>
                             <td>$@f.Amount.ToString("N2")</td>
                             <td>
                                 @if (f.Status == "Paid")
@@ -121,3 +165,13 @@
         }
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // The pop-up names the month that is selected in the list.
+        document.getElementById("invoiceModal").addEventListener("show.bs.modal", function () {
+            var select = document.getElementById("invoiceMonth");
+            document.getElementById("invoiceModalMonth").textContent = select.options[select.selectedIndex].text;
+        });
+    </script>
+}

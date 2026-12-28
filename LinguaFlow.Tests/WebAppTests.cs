@@ -36,7 +36,7 @@ namespace LinguaFlow.Tests
             return app.WithServicesAsync(async services =>
             {
                 var context = services.GetRequiredService<LinguaFlowContext>();
-                list = await context.Enrollments.Include(e => e.Payment).Include(e => e.TutorFee).ToListAsync();
+                list = await context.Enrollments.Include(e => e.Payments).Include(e => e.TutorFees).ToListAsync();
             }).ContinueWith(_ => list);
         }
 
@@ -278,8 +278,8 @@ namespace LinguaFlow.Tests
 
             var enrollment = Assert.Single(await EnrollmentsAsync(app));
             Assert.Equal(EnrollmentStatus.PendingConfirmation, enrollment.Status);
-            Assert.NotNull(enrollment.Payment);
-            Assert.NotNull(enrollment.TutorFee);
+            Assert.NotNull(enrollment.FirstPayment);
+            Assert.Single(enrollment.TutorFees);
         }
 
         [Fact]

@@ -20,6 +20,7 @@ namespace Linguaflow.DAL
         public List<TutorFee> GetByTutorId(int tutorId)
         {
             return _context.TutorFees
+                .Include(f => f.Payment)
                 .Include(f => f.Enrollment).ThenInclude(e => e.Student)
                 .Include(f => f.Enrollment).ThenInclude(e => e.Course)
                 .Where(f => f.TutorId == tutorId)
@@ -31,6 +32,7 @@ namespace Linguaflow.DAL
         {
             return _context.TutorFees
                 .Include(f => f.Tutor)
+                .Include(f => f.Payment)
                 .Include(f => f.Enrollment).ThenInclude(e => e.Student)
                 .Include(f => f.Enrollment).ThenInclude(e => e.Course)
                 .OrderBy(f => f.Status == "Pending" ? 0 : 1)

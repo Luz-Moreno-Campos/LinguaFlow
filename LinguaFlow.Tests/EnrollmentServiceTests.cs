@@ -17,13 +17,13 @@ namespace LinguaFlow.Tests
 
             var saved = db.Enrollments.GetById(result.Enrollment!.Id);
             Assert.Equal(EnrollmentStatus.PendingConfirmation, saved.Status);
-            Assert.Equal(224m, saved.Payment.Amount);
-            Assert.Equal(200m, saved.Payment.Subtotal);
-            Assert.Equal(10m, saved.Payment.GstAmount);
-            Assert.Equal(14m, saved.Payment.RstAmount);
-            Assert.Equal("Pending", saved.Payment.Status);
-            Assert.Equal(120m, saved.TutorFee.FeeAmount);
-            Assert.Equal(db.Claire.Id, saved.TutorFee.TutorId);
+            Assert.Equal(224m, saved.FirstPayment!.Amount);
+            Assert.Equal(200m, saved.FirstPayment!.Subtotal);
+            Assert.Equal(10m, saved.FirstPayment!.GstAmount);
+            Assert.Equal(14m, saved.FirstPayment!.RstAmount);
+            Assert.Equal("Pending", saved.FirstPayment!.Status);
+            Assert.Equal(120m, saved.TutorFees.Single().FeeAmount);
+            Assert.Equal(db.Claire.Id, saved.TutorFees.Single().TutorId);
         }
 
         [Fact]
@@ -35,7 +35,7 @@ namespace LinguaFlow.Tests
 
             // 100.55 x 0.60 = 60.33 (the fee is a share of the price before tax)
             var saved = db.Enrollments.GetById(result.Enrollment!.Id);
-            Assert.Equal(60.33m, saved.TutorFee.FeeAmount);
+            Assert.Equal(60.33m, saved.TutorFees.Single().FeeAmount);
         }
 
         [Fact]
@@ -175,7 +175,7 @@ namespace LinguaFlow.Tests
         {
             using var db = new TestDatabase();
             var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
-            db.Payments.MarkAsPaid(enrollment.Payment.Id, "E-transfer");
+            db.Payments.MarkAsPaid(enrollment.FirstPayment!.Id, "E-transfer");
 
             // The admin recorded the payment, so the enrollment is confirmed and the student cannot cancel it here.
             var outcome = db.Enrollments.CancelByStudent(db.Ana.Id, enrollment.Id);

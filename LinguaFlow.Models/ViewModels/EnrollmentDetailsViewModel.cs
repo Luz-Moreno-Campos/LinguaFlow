@@ -20,10 +20,18 @@ namespace LinguaFlow.Models.ViewModels
         public DateOnly? FirstClassDate { get; set; }
         public List<string> Lessons { get; set; } = new();
 
-        public decimal Payment { get; set; }
-        public decimal TutorFee { get; set; }
+        /// <summary>The first payment and each monthly invoice, with the tutor's fee for each.</summary>
+        public List<EnrollmentPaymentRowViewModel> Payments { get; set; } = new();
 
         public List<StatusChangeViewModel> History { get; set; } = new();
+    }
+
+    public class EnrollmentPaymentRowViewModel
+    {
+        public string Label { get; set; } = string.Empty;
+        public decimal Amount { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public decimal TutorFee { get; set; }
     }
 
     public class StatusChangeViewModel

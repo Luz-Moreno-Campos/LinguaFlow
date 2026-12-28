@@ -60,14 +60,24 @@
                         <span class="fs-5 text-dark fw-bold">@Model.Status</span>
                     </div>
 
-                    <div class="col-md-4">
-                        <span class="text-muted small fw-semibold text-uppercase d-block mb-1">Payment</span>
-                        <span class="fs-5 fw-bold text-success">$@Model.Payment.ToString("N2")</span>
-                    </div>
-
-                    <div class="col-md-4">
-                        <span class="text-muted small fw-semibold text-uppercase d-block mb-1">Tutor Fee</span>
-                        <span class="fs-5 fw-bold text-primary">$@Model.TutorFee.ToString("N2")</span>
+                    <div class="col-12">
+                        <span class="text-muted small fw-semibold text-uppercase d-block mb-1">Payments and tutor fees</span>
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr><th>For</th><th>Payment</th><th>Status</th><th>Tutor fee</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var p in Model.Payments)
+                                {
+                                    <tr>
+                                        <td>@p.Label</td>
+                                        <td class="fw-bold text-success">$@p.Amount.ToString("N2")</td>
+                                        <td>@p.Status</td>
+                                        <td class="fw-bold text-primary">$@p.TutorFee.ToString("N2")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
                     </div>
 
                 </div>

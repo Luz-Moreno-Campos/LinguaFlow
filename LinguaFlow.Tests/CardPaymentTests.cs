@@ -91,8 +91,8 @@ namespace LinguaFlow.Tests
             using var db = new TestDatabase();
             var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
 
-            Assert.Equal(MarkPaidOutcome.AmountMismatch, db.Payments.RecordCardPayment(enrollment.Payment.Id, 20000, "cad"));
-            Assert.Equal(MarkPaidOutcome.AmountMismatch, db.Payments.RecordCardPayment(enrollment.Payment.Id, 22400, "usd"));
+            Assert.Equal(MarkPaidOutcome.AmountMismatch, db.Payments.RecordCardPayment(enrollment.FirstPayment!.Id, 20000, "cad"));
+            Assert.Equal(MarkPaidOutcome.AmountMismatch, db.Payments.RecordCardPayment(enrollment.FirstPayment!.Id, 22400, "usd"));
             Assert.Equal(PaymentStatus.Pending, db.Context.Payments.AsNoTracking().Single().Status);
         }
 
@@ -102,8 +102,8 @@ namespace LinguaFlow.Tests
             using var db = new TestDatabase();
             var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
 
-            Assert.Equal(MarkPaidOutcome.Updated, db.Payments.RecordCardPayment(enrollment.Payment.Id, 22400, "CAD"));
-            Assert.Equal(MarkPaidOutcome.AlreadyPaid, db.Payments.RecordCardPayment(enrollment.Payment.Id, 22400, "cad"));
+            Assert.Equal(MarkPaidOutcome.Updated, db.Payments.RecordCardPayment(enrollment.FirstPayment!.Id, 22400, "CAD"));
+            Assert.Equal(MarkPaidOutcome.AlreadyPaid, db.Payments.RecordCardPayment(enrollment.FirstPayment!.Id, 22400, "cad"));
 
             Assert.Equal("Debit/credit card", db.Context.Payments.AsNoTracking().Single().Method);
             Assert.Equal(EnrollmentStatus.Confirmed, db.Enrollments.GetById(enrollment.Id).Status);
@@ -168,7 +168,7 @@ namespace LinguaFlow.Tests
 
             var response = await student.PostFormAsync("/CardPayment/Pay", new Dictionary<string, string>
             {
-                ["enrollmentId"] = enrollmentId.ToString()
+                ["paymentId"] = paymentId.ToString()
             }, await student.GetTokenAsync("/StudentPanel/MyCourses"));
 
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
@@ -187,7 +187,7 @@ namespace LinguaFlow.Tests
         [Fact]
         public async Task PayByCard_IsNotAvailableForAnotherStudentsEnrollment_OrWithoutStripeKeys()
         {
-            var (app, student, enrollmentId, _) = await EnrolledAsync();
+            var (app, student, _, paymentId) = await EnrolledAsync();
             using var _app = app;
             await app.CreateStudentAsync("pedro@email.com", "Pedro-Pass-123!", "Pedro", "Rios");
             var pedro = app.NewBrowser();
@@ -195,14 +195,14 @@ namespace LinguaFlow.Tests
 
             var other = await pedro.PostFormAsync("/CardPayment/Pay", new Dictionary<string, string>
             {
-                ["enrollmentId"] = enrollmentId.ToString()
+                ["paymentId"] = paymentId.ToString()
             }, await pedro.GetTokenAsync("/StudentPanel/MyCourses"));
 
             app.Gateway.IsConfigured = false;
             var html = await (await student.GetAsync("/StudentPanel/MyCourses")).Content.ReadAsStringAsync();
             var notConfigured = await student.PostFormAsync("/CardPayment/Pay", new Dictionary<string, string>
             {
-                ["enrollmentId"] = enrollmentId.ToString()
+                ["paymentId"] = paymentId.ToString()
             }, await student.GetTokenAsync("/StudentPanel/MyCourses"));
 
             Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);

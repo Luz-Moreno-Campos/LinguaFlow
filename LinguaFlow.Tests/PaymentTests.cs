@@ -26,7 +26,7 @@ namespace LinguaFlow.Tests
         public void MarkAsPaid_RecordsStatusMethodAndDate()
         {
             using var db = new TestDatabase();
-            var payment = NewEnrollment(db).Payment;
+            var payment = NewEnrollment(db).FirstPayment!;
 
             var outcome = db.Payments.MarkAsPaid(payment.Id, "E-transfer");
 
@@ -41,7 +41,7 @@ namespace LinguaFlow.Tests
         public void MarkAsPaid_TwiceIsRefusedAndKeepsTheFirstMethod()
         {
             using var db = new TestDatabase();
-            var payment = NewEnrollment(db).Payment;
+            var payment = NewEnrollment(db).FirstPayment!;
             db.Payments.MarkAsPaid(payment.Id, "E-transfer");
 
             var outcome = db.Payments.MarkAsPaid(payment.Id, "Debit/credit card");
@@ -54,7 +54,7 @@ namespace LinguaFlow.Tests
         public void MarkAsPaid_WithAnUnknownMethod_ChangesNothing()
         {
             using var db = new TestDatabase();
-            var payment = NewEnrollment(db).Payment;
+            var payment = NewEnrollment(db).FirstPayment!;
 
             var outcome = db.Payments.MarkAsPaid(payment.Id, "Bitcoin");
 
@@ -74,7 +74,7 @@ namespace LinguaFlow.Tests
         public void MarkFeeAsPaid_RecordsStatusAndDate_AndRefusesASecondTime()
         {
             using var db = new TestDatabase();
-            var fee = NewEnrollment(db).TutorFee;
+            var fee = NewEnrollment(db).TutorFees.Single();
 
             Assert.Equal(MarkPaidOutcome.Updated, db.TutorFees.MarkAsPaid(fee.Id));
             Assert.Equal(MarkPaidOutcome.AlreadyPaid, db.TutorFees.MarkAsPaid(fee.Id));
@@ -93,8 +93,8 @@ namespace LinguaFlow.Tests
             db.Enrollments.Enroll(db.Ben.Id, db.Travel.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
             var before = db.Admin.GetAdminHomeMetrics();
-            db.Payments.MarkAsPaid(first.Payment.Id, "E-transfer");
-            db.TutorFees.MarkAsPaid(first.TutorFee.Id);
+            db.Payments.MarkAsPaid(first.FirstPayment!.Id, "E-transfer");
+            db.TutorFees.MarkAsPaid(first.TutorFees.Single().Id);
             var after = db.Admin.GetAdminHomeMetrics();
 
             Assert.Equal(0m, before.TotalPaymentsReceived);
@@ -111,7 +111,7 @@ namespace LinguaFlow.Tests
             var enrollment = NewEnrollment(db);
             Assert.Equal(EnrollmentStatus.PendingConfirmation, db.Enrollments.GetById(enrollment.Id).Status);
 
-            db.Payments.MarkAsPaid(enrollment.Payment.Id, "Debit/credit card");
+            db.Payments.MarkAsPaid(enrollment.FirstPayment!.Id, "Debit/credit card");
 
             Assert.Equal(EnrollmentStatus.Confirmed, db.Enrollments.GetById(enrollment.Id).Status);
         }
@@ -123,7 +123,7 @@ namespace LinguaFlow.Tests
             var enrollment = NewEnrollment(db);
             db.Enrollments.CancelByStudent(db.Ana.Id, enrollment.Id);
 
-            db.Payments.MarkAsPaid(enrollment.Payment.Id, "E-transfer");
+            db.Payments.MarkAsPaid(enrollment.FirstPayment!.Id, "E-transfer");
 
             Assert.Equal(EnrollmentStatus.Cancelled, db.Enrollments.GetById(enrollment.Id).Status);
         }

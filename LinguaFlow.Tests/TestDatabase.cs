@@ -35,6 +35,8 @@ namespace LinguaFlow.Tests
 
         public TutorFeeService TutorFees { get; }
 
+        public InvoiceService Invoices { get; }
+
         public Language French { get; }
 
         public Language Spanish { get; }
@@ -75,7 +77,9 @@ namespace LinguaFlow.Tests
             Students = new StudentService(studentRepository);
             Tutors = new TutorService(tutorRepository);
             Schedules = new TutorScheduleService(availabilityRepository, tutorRepository);
-            Payments = new PaymentService(new PaymentRepository(Context));
+            var paymentRepository = new PaymentRepository(Context);
+            Payments = new PaymentService(paymentRepository);
+            Invoices = new InvoiceService(enrollmentRepository, paymentRepository, Clock);
             TutorFees = new TutorFeeService(new TutorFeeRepository(Context));
             Admin = new AdminService(
                 Payments,

@@ -40,12 +40,24 @@ namespace Linguaflow.DAL
                 .Include(e => e.Student)
                 .Include(e => e.Course)
                 .Include(e => e.Tutor)
-                .Include(e => e.Payment)
+                .Include(e => e.Payments)
                 .Include(e => e.Lessons)
                 .Where(e => e.StudentId == studentId)
                 .ToList();
         }
 
+
+        /// <summary>The enrollments that are billed every month: confirmed or active ones, with their lessons and payments.</summary>
+        public List<Enrollment> GetBillable()
+        {
+            return _context.Enrollments
+                .Include(e => e.Course)
+                .Include(e => e.Lessons)
+                .Include(e => e.Payments)
+                .Where(e => e.Status == EnrollmentStatus.Confirmed || e.Status == EnrollmentStatus.Active)
+                .OrderBy(e => e.Id)
+                .ToList();
+        }
 
         public List<Enrollment> GetByTutorId(int tutorId)
         {
@@ -105,15 +117,25 @@ namespace Linguaflow.DAL
 
         public Enrollment GetById(int id)
         {
+            return WithDetails().FirstOrDefault(e => e.Id == id);
+        }
+
+        /// <summary>The enrollment that a payment belongs to, with everything an email needs.</summary>
+        public Enrollment? GetByPaymentId(int paymentId)
+        {
+            return WithDetails().FirstOrDefault(e => e.Payments.Any(p => p.Id == paymentId));
+        }
+
+        private IQueryable<Enrollment> WithDetails()
+        {
             return _context.Enrollments
                 .Include(e => e.Student)
                 .Include(e => e.Tutor)
                 .Include(e => e.Course)
-                .Include(e => e.Payment)
-                .Include(e => e.TutorFee) 
+                .Include(e => e.Payments)
+                .Include(e => e.TutorFees)
                 .Include(e => e.StatusChanges)
-                .Include(e => e.Lessons)
-                .FirstOrDefault(e => e.Id == id);
+                .Include(e => e.Lessons);
         }
 
 

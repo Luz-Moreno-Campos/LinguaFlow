@@ -20,6 +20,9 @@ namespace LinguaFlow.Models.ViewModels
     {
         public string StudentName { get; set; } = string.Empty;
         public string CourseTitle { get; set; } = string.Empty;
+
+        /// <summary>The month the fee is for, for example "March 2026".</summary>
+        public string Period { get; set; } = string.Empty;
         public decimal FeeAmount { get; set; }
         public string Status { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }

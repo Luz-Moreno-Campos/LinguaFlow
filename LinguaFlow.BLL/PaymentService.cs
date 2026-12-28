@@ -94,11 +94,6 @@ namespace LinguaFlow.BLL
             return (long)Math.Round(amount * 100m, 0, MidpointRounding.AwayFromZero);
         }
 
-        public int GetEnrollmentId(int paymentId)
-        {
-            return _paymentRepository.GetById(paymentId)!.EnrollmentId;
-        }
-
         public decimal GetPaidPaymentsTotal()
         {
             return _paymentRepository.SumPaidPayments();
