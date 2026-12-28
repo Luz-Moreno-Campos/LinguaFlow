@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Linguaflow.DAL;
 using LinguaFlow.Models;
 using Microsoft.AspNetCore.Identity;
@@ -355,6 +356,33 @@ namespace LinguaFlow.Tests
 
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
             Assert.Equal(EnrollmentStatus.PendingConfirmation, (await EnrollmentsAsync(app)).Single().Status);
+        }
+
+        [Fact]
+        public async Task MyCourses_AsksForConfirmationBeforeCancelling()
+        {
+            using var app = new WebApp();
+            await app.CreateStudentAsync(StudentEmail, StudentPassword);
+            var (languageId, tutorId, courseId) = await FirstFrenchChoiceAsync(app);
+            var student = app.NewBrowser();
+            await student.LogInAsync(StudentEmail, StudentPassword);
+            await student.PostFormAsync("/Enrollment/Enroll", new Dictionary<string, string>
+            {
+                ["tutorId"] = tutorId.ToString(),
+                ["courseId"] = courseId.ToString()
+            }, await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
+            var enrollmentId = (await EnrollmentsAsync(app)).Single().Id;
+
+            var html = await (await student.GetAsync("/StudentPanel/MyCourses")).Content.ReadAsStringAsync();
+
+            // The row's Cancel button only opens the confirmation window; it does not submit anything itself.
+            Assert.Contains("data-bs-target=\"#cancelModal\"", html);
+            Assert.Contains($"data-enrollment-id=\"{enrollmentId}\"", html);
+            Assert.Contains("Yes, cancel enrollment", html);
+            Assert.Contains("Keep my enrollment", html);
+            // The only form that cancels is the one inside the confirmation window, and it carries the antiforgery token.
+            Assert.Equal(1, Regex.Matches(html, "action=\"/StudentPanel/CancelEnrollment\"").Count);
+            Assert.Contains("__RequestVerificationToken", html);
         }
 
         [Fact]

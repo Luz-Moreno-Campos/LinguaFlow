@@ -68,12 +68,15 @@
                                         </form>
                                     }
 
-                                    <form asp-controller="StudentPanel" asp-action="CancelEnrollment" method="post">
-                                        <input type="hidden" name="enrollmentId" value="@c.EnrollmentId" />
-                                        <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">
-                                            Cancel
-                                        </button>
-                                    </form>
+                                    <button type="button"
+                                            class="btn btn-outline-danger btn-sm fw-semibold"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#cancelModal"
+                                            data-enrollment-id="@c.EnrollmentId"
+                                            data-course="@c.CourseTitle"
+                                            data-tutor="@c.TutorName">
+                                        Cancel
+                                    </button>
                                 </div>
                             }
                             else
@@ -87,3 +90,37 @@
         </table>
     </div>
 </div>
+
+<div class="modal fade" id="cancelModal" tabindex="-1" aria-labelledby="cancelModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-controller="StudentPanel" asp-action="CancelEnrollment" method="post">
+                <input type="hidden" name="enrollmentId" id="cancelEnrollmentId" value="" />
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="cancelModalTitle">Cancel this enrollment?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">You are about to cancel your enrollment in <strong id="cancelCourse"></strong> with <strong id="cancelTutor"></strong>.</p>
+                    <p class="mb-0 text-muted">The enrollment stays in your list as cancelled, and you can enroll again later.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">Keep my enrollment</button>
+                    <button type="submit" class="btn btn-danger">Yes, cancel enrollment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Fills the shared confirmation window with the enrollment whose Cancel button was clicked.
+        document.getElementById("cancelModal").addEventListener("show.bs.modal", function (event) {
+            var button = event.relatedTarget;
+            document.getElementById("cancelEnrollmentId").value = button.getAttribute("data-enrollment-id");
+            document.getElementById("cancelCourse").textContent = button.getAttribute("data-course");
+            document.getElementById("cancelTutor").textContent = button.getAttribute("data-tutor");
+        });
+    </script>
+}
