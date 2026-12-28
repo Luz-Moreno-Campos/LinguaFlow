@@ -86,14 +86,12 @@ namespace LinguaFlow.Tests
             {
                 FirstName = "Claire",
                 LastName = "Dubois",
-                Availability = "Weekdays",
                 Language = French
             };
             Julien = new Tutor
             {
                 FirstName = "Julien",
                 LastName = "Moreau",
-                Availability = "Evenings",
                 Language = French
             };
 

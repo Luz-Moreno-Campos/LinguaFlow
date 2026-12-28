@@ -271,7 +271,7 @@ namespace LinguaFlow.Tests
                 context.Tutors.Add(new LinguaFlow.Models.Tutor
                 {
                     FirstName = "Sofia", LastName = "Admin", Email = "sofia@school.example",
-                    Bio = "Added by the admin", Availability = "Mondays", LanguageId = spanish.Id
+                    Bio = "Added by the admin", LanguageId = spanish.Id
                 });
                 await context.SaveChangesAsync();
             }
@@ -287,6 +287,53 @@ namespace LinguaFlow.Tests
             Assert.Equal(3, counts["German"]);
             Assert.Equal(3, counts["Italian"]);
             Assert.Contains(await db.Tutors.Select(t => t.Email).ToListAsync(), e => e == "sofia@school.example");
+        }
+
+        [Fact]
+        public async Task Development_GivesEverySampleTutorAWeeklySchedule()
+        {
+            using var connection = OpenConnection();
+            using var provider = BuildServices(connection, Environments.Development);
+
+            await InitializeAsync(provider);
+
+            using var scope = provider.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<LinguaFlowContext>();
+            var tutors = await context.Tutors.Include(t => t.AvailabilitySlots).ToListAsync();
+            Assert.Equal(15, tutors.Count);
+            Assert.All(tutors, t => Assert.NotEmpty(t.AvailabilitySlots));
+            // Claire teaches Monday to Saturday, 10 am to 3 pm.
+            var claire = tutors.Single(t => t.Email == "tutor@linguaflow.com");
+            Assert.Equal(6, claire.AvailabilitySlots.Count);
+            Assert.All(claire.AvailabilitySlots, b => { Assert.Equal(600, b.StartMinute); Assert.Equal(900, b.EndMinute); });
+        }
+
+        [Fact]
+        public async Task Development_GivesSchedulesToSampleTutorsWhoHaveNone_ButNotToTutorsTheAdminCreated()
+        {
+            using var connection = OpenConnection();
+            using var provider = BuildServices(connection, Environments.Development);
+            await InitializeAsync(provider);
+            using (var scope = provider.CreateScope())
+            {
+                // An older database: the schedules do not exist yet, and the admin added their own tutor.
+                var context = scope.ServiceProvider.GetRequiredService<LinguaFlowContext>();
+                var spanish = await context.Languages.SingleAsync(l => l.Name == "Spanish");
+                context.TutorAvailabilities.RemoveRange(context.TutorAvailabilities);
+                context.Tutors.Add(new LinguaFlow.Models.Tutor
+                {
+                    FirstName = "Sofia", LastName = "Admin", Email = "sofia@school.example", LanguageId = spanish.Id
+                });
+                await context.SaveChangesAsync();
+            }
+
+            await InitializeAsync(provider);
+
+            using var check = provider.CreateScope();
+            var db = check.ServiceProvider.GetRequiredService<LinguaFlowContext>();
+            var tutors = await db.Tutors.Include(t => t.AvailabilitySlots).ToListAsync();
+            Assert.All(tutors.Where(t => t.Email != "sofia@school.example"), t => Assert.NotEmpty(t.AvailabilitySlots));
+            Assert.Empty(tutors.Single(t => t.Email == "sofia@school.example").AvailabilitySlots);
         }
 
         [Fact]

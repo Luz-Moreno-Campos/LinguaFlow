@@ -1,0 +1,87 @@
+@using LinguaFlow.Models
+@using LinguaFlow.Models.ViewModels
+@model List<ScheduleBlockInput>
+
+@{
+    // Rows that were filled in, plus two empty rows to type in (the "Add another block" button adds more).
+    var filled = (Model ?? new List<ScheduleBlockInput>())
+        .Where(b => b.Day != null || b.StartMinute != null || b.EndMinute != null)
+        .ToList();
+    var rows = filled.Concat(new[] { new ScheduleBlockInput(), new ScheduleBlockInput() }).ToList();
+    var errors = ViewData.ModelState.TryGetValue("Blocks", out var entry) ? entry.Errors : null;
+
+    async Task RenderRow(string index, ScheduleBlockInput? block)
+    {
+        <tr>
+            <td>
+                <select name="Blocks[@index].Day" class="form-select form-select-sm" aria-label="Day">
+                    <option value="">Day</option>
+                    @foreach (var day in WeeklySchedule.DaysMondayFirst)
+                    {
+                        <option value="@((int)day)" selected="@(block?.Day == day)">@day</option>
+                    }
+                </select>
+            </td>
+            <td>
+                <select name="Blocks[@index].StartMinute" class="form-select form-select-sm" aria-label="From">
+                    <option value="">From</option>
+                    @for (var minute = 0; minute < WeeklySchedule.MinutesPerDay; minute += WeeklySchedule.StepMinutes)
+                    {
+                        <option value="@minute" selected="@(block?.StartMinute == minute)">@WeeklySchedule.FormatTime(minute)</option>
+                    }
+                </select>
+            </td>
+            <td>
+                <select name="Blocks[@index].EndMinute" class="form-select form-select-sm" aria-label="To">
+                    <option value="">To</option>
+                    @for (var minute = WeeklySchedule.StepMinutes; minute <= WeeklySchedule.MinutesPerDay; minute += WeeklySchedule.StepMinutes)
+                    {
+                        <option value="@minute" selected="@(block?.EndMinute == minute)">@WeeklySchedule.FormatTime(minute)</option>
+                    }
+                </select>
+            </td>
+            <td class="text-end">
+                <button type="button" class="btn btn-outline-danger btn-sm js-remove-block" aria-label="Remove this block">Remove</button>
+            </td>
+        </tr>
+    }
+}
+
+<div id="scheduleEditor">
+    <p class="text-muted small mb-2">
+        The times students can book lessons. Each block must be at least 1 hour long and start and end on the hour or the half hour.
+        @WeeklySchedule.TimeZoneNote
+    </p>
+
+    @if (errors != null && errors.Count > 0)
+    {
+        <div class="alert alert-danger py-2 small" role="alert">
+            <ul class="mb-0 ps-3">
+                @foreach (var error in errors)
+                {
+                    <li>@error.ErrorMessage</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <table class="table table-sm align-middle mb-2">
+        <thead>
+            <tr><th>Day</th><th>From</th><th>To</th><th></th></tr>
+        </thead>
+        <tbody id="scheduleRows">
+            @for (var i = 0; i < rows.Count; i++)
+            {
+                await RenderRow(i.ToString(), rows[i]);
+            }
+        </tbody>
+    </table>
+
+    <button type="button" id="addBlock" class="btn btn-outline-primary btn-sm">Add another block</button>
+
+    <template id="scheduleRowTemplate">
+        @{ await RenderRow("__i__", null); }
+    </template>
+</div>
+
+<script src="~/js/schedule-editor.js" asp-append-version="true" defer></script>

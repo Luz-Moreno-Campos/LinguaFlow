@@ -24,8 +24,6 @@ namespace LinguaFlow.Models
         public int LanguageId { get; set; }
         public Language Language { get; set; }
 
-        public string Availability { get; set; }
-
         // The weekly schedule students pick lessons from
         public ICollection<TutorAvailability> AvailabilitySlots { get; set; } = new List<TutorAvailability>();
 

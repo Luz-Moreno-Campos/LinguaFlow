@@ -65,7 +65,7 @@
                     <tr>
                         <th>Name</th>
                         <th>Language</th>
-                        <th>Availability</th>
+                        <th>Weekly schedule</th>
                         <th class="text-end">Actions</th>
                     </tr>
                 </thead>
@@ -76,7 +76,7 @@
                         <tr>
                             <td>@t.FirstName @t.LastName</td>
                             <td>@t.LanguageName</td>
-                            <td>@t.Availability</td>
+                            <td><partial name="_ScheduleView" model="t.Schedule" /></td>
 
                             <td class="text-end">
 

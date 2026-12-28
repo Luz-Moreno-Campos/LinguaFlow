@@ -39,7 +39,7 @@ namespace LinguaFlow.Models.ViewModels
         public string Email { get; set; } = string.Empty;
         public string LanguageName { get; set; } = string.Empty;
         public string? Bio { get; set; }
-        public string Availability { get; set; } = string.Empty;
+        public List<TutorAvailability> Schedule { get; set; } = new();
     }
 
     public class TutorEditProfileViewModel
@@ -52,9 +52,7 @@ namespace LinguaFlow.Models.ViewModels
         [StringLength(500, ErrorMessage = "The bio can have at most 500 characters.")]
         public string? Bio { get; set; }
 
-        [Required(ErrorMessage = "Availability is required.")]
-        [StringLength(200, ErrorMessage = "Availability can have at most 200 characters.")]
-        public string Availability { get; set; } = string.Empty;
+        public List<ScheduleBlockInput> Blocks { get; set; } = new();
 
         [DataType(DataType.Password)]
         public string? CurrentPassword { get; set; }

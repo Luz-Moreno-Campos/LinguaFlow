@@ -236,5 +236,60 @@ namespace LinguaFlow.Tests
         {
             Assert.Equal(expected, WeeklySchedule.FormatTime(minute));
         }
+
+        private static TutorAvailability Slot(DayOfWeek day, int startHour, int endHour)
+            => new() { Day = day, StartMinute = startHour * 60, EndMinute = endHour * 60 };
+
+        [Fact]
+        public void Summarize_JoinsDaysWithTheSameTimes()
+        {
+            var lines = WeeklySchedule.Summarize(new[]
+            {
+                Slot(DayOfWeek.Saturday, 10, 15), Slot(DayOfWeek.Monday, 10, 15), Slot(DayOfWeek.Tuesday, 10, 15),
+                Slot(DayOfWeek.Wednesday, 10, 15), Slot(DayOfWeek.Thursday, 10, 15), Slot(DayOfWeek.Friday, 10, 15)
+            });
+
+            var line = Assert.Single(lines);
+            Assert.Equal("Monday to Saturday", line.Days);
+            Assert.Equal("10:00 am to 3:00 pm", line.Times);
+        }
+
+        [Fact]
+        public void Summarize_KeepsDaysWithDifferentTimesApart_MondayFirst()
+        {
+            var lines = WeeklySchedule.Summarize(new[]
+            {
+                Slot(DayOfWeek.Sunday, 9, 12), Slot(DayOfWeek.Wednesday, 14, 18), Slot(DayOfWeek.Monday, 14, 18)
+            });
+
+            Assert.Equal(2, lines.Count);
+            Assert.Equal(("Monday and Wednesday", "2:00 pm to 6:00 pm"), lines[0]);
+            Assert.Equal(("Sunday", "9:00 am to 12:00 pm"), lines[1]);
+        }
+
+        [Fact]
+        public void Summarize_NamesDaysThatAreNotInARow()
+        {
+            var lines = WeeklySchedule.Summarize(new[]
+            {
+                Slot(DayOfWeek.Monday, 10, 16), Slot(DayOfWeek.Wednesday, 10, 16), Slot(DayOfWeek.Friday, 10, 16)
+            });
+
+            Assert.Equal("Monday, Wednesday and Friday", Assert.Single(lines).Days);
+        }
+
+        [Fact]
+        public void Summarize_ShowsSeveralBlocksOfOneDayOnOneLine()
+        {
+            var lines = WeeklySchedule.Summarize(new[] { Slot(DayOfWeek.Monday, 9, 11), Slot(DayOfWeek.Monday, 14, 17) });
+
+            Assert.Equal("9:00 am to 11:00 am, 2:00 pm to 5:00 pm", Assert.Single(lines).Times);
+        }
+
+        [Fact]
+        public void Summarize_NoBlocks_IsEmpty()
+        {
+            Assert.Empty(WeeklySchedule.Summarize(Array.Empty<TutorAvailability>()));
+        }
     }
 }

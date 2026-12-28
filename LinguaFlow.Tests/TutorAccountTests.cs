@@ -227,7 +227,7 @@ namespace LinguaFlow.Tests
         }
 
         [Fact]
-        public async Task Tutor_CanEditTheirBioAndAvailability_ButNotTheirNameOrEmail()
+        public async Task Tutor_CanEditTheirBioAndWeeklySchedule_ButNotTheirNameOrEmail()
         {
             using var app = new WebApp();
             var claireId = await TutorIdAsync(app, ClaireEmail);
@@ -240,7 +240,12 @@ namespace LinguaFlow.Tests
                 ["LastName"] = "Hacked",
                 ["Email"] = "hacked@email.com",
                 ["Bio"] = "My new bio",
-                ["Availability"] = "Weekends only"
+                ["Blocks[0].Day"] = "6",              // Saturday
+                ["Blocks[0].StartMinute"] = "600",
+                ["Blocks[0].EndMinute"] = "720",
+                ["Blocks[1].Day"] = "0",              // Sunday
+                ["Blocks[1].StartMinute"] = "630",
+                ["Blocks[1].EndMinute"] = "810"
             }, await browser.GetTokenAsync("/TutorPanel/EditProfile"));
 
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
@@ -249,7 +254,11 @@ namespace LinguaFlow.Tests
             {
                 var tutor = await services.GetRequiredService<LinguaFlowContext>().Tutors.FindAsync(claireId);
                 Assert.Equal("My new bio", tutor!.Bio);
-                Assert.Equal("Weekends only", tutor.Availability);
+                var blocks = await services.GetRequiredService<LinguaFlowContext>()
+                    .TutorAvailabilities.Where(a => a.TutorId == claireId).ToListAsync();
+                Assert.Equal(2, blocks.Count);
+                Assert.Contains(blocks, b => b.Day == DayOfWeek.Saturday && b.StartMinute == 600 && b.EndMinute == 720);
+                Assert.Contains(blocks, b => b.Day == DayOfWeek.Sunday && b.StartMinute == 630 && b.EndMinute == 810);
                 Assert.Equal("Claire", tutor.FirstName);
                 Assert.Equal("Dubois", tutor.LastName);
                 Assert.Equal(ClaireEmail, tutor.Email);
@@ -269,14 +278,21 @@ namespace LinguaFlow.Tests
             {
                 ["Id"] = julienId.ToString(),
                 ["Bio"] = "Claire wrote this",
-                ["Availability"] = "Claire's hours"
+                ["Blocks[0].Day"] = "3",              // Wednesday
+                ["Blocks[0].StartMinute"] = "480",
+                ["Blocks[0].EndMinute"] = "540"
             }, await browser.GetTokenAsync("/TutorPanel/EditProfile"));
 
             await app.WithServicesAsync(async services =>
             {
                 var context = services.GetRequiredService<LinguaFlowContext>();
-                Assert.Equal("Claire's hours", (await context.Tutors.FindAsync(claireId))!.Availability);
-                Assert.NotEqual("Claire's hours", (await context.Tutors.FindAsync(julienId))!.Availability);
+                var claire = await context.TutorAvailabilities.Where(a => a.TutorId == claireId).ToListAsync();
+                Assert.Equal(DayOfWeek.Wednesday, Assert.Single(claire).Day);
+
+                // Julien keeps the schedule the seed gave him (Monday and Tuesday, 1 pm to 7 pm).
+                var julien = await context.TutorAvailabilities.Where(a => a.TutorId == julienId).ToListAsync();
+                Assert.Equal(2, julien.Count);
+                Assert.All(julien, b => Assert.Equal(780, b.StartMinute));
             });
         }
 
@@ -294,8 +310,7 @@ namespace LinguaFlow.Tests
                 ["LastName"] = "Tutor",
                 ["Email"] = ClaireEmail,
                 ["Bio"] = "A short bio",
-                ["LanguageId"] = languageId.ToString(),
-                ["Availability"] = "Mondays"
+                ["LanguageId"] = languageId.ToString()
             }, await admin.GetTokenAsync("/Tutor/Create"));
 
             var html = await response.Content.ReadAsStringAsync();
@@ -327,8 +342,7 @@ namespace LinguaFlow.Tests
                 ["LastName"] = "Renamed",
                 ["Email"] = "other@email.com",
                 ["Bio"] = "A short bio",
-                ["LanguageId"] = languageId.ToString(),
-                ["Availability"] = "Mondays"
+                ["LanguageId"] = languageId.ToString()
             }, await admin.GetTokenAsync($"/Tutor/Edit/{claireId}"));
 
             await app.WithServicesAsync(async services =>
@@ -348,7 +362,7 @@ namespace LinguaFlow.Tests
             await app.WithServicesAsync(async services =>
             {
                 var context = services.GetRequiredService<LinguaFlowContext>();
-                var tutor = new Tutor { FirstName = "Old", LastName = "Tutor", Availability = "Fridays", LanguageId = languageId };
+                var tutor = new Tutor { FirstName = "Old", LastName = "Tutor", LanguageId = languageId };
                 context.Tutors.Add(tutor);
                 await context.SaveChangesAsync();
                 tutorId = tutor.Id;
@@ -363,8 +377,7 @@ namespace LinguaFlow.Tests
                 ["LastName"] = "Tutor",
                 ["Email"] = "old.tutor@email.com",
                 ["Bio"] = "A short bio",
-                ["LanguageId"] = languageId.ToString(),
-                ["Availability"] = "Fridays"
+                ["LanguageId"] = languageId.ToString()
             }, await admin.GetTokenAsync($"/Tutor/Edit/{tutorId}"));
 
             await app.WithServicesAsync(async services =>

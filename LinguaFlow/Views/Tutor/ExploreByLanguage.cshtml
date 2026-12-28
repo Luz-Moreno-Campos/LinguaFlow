@@ -72,12 +72,13 @@
         @foreach (var tutor in Model.Tutors)
         {
             <div class="col-md-4 col-sm-6 mb-4">
-                <div class="tutor-card shadow p-3">
+                <div class="tutor-card shadow p-3 h-100">
 
                     <div>
                         <h5 class="fw-bold">@tutor.FirstName @tutor.LastName</h5>
                         <p class="text-muted">@tutor.Bio</p>
-                        <p><strong>Availability:</strong> @tutor.Availability</p>
+                        <p class="mb-1"><strong>Weekly schedule</strong> <span class="text-muted small">(Winnipeg time)</span></p>
+                        <partial name="_ScheduleView" model="tutor.AvailabilitySlots" />
                     </div>
 
                     <form asp-controller="Enrollment" asp-action="Enroll" method="post">

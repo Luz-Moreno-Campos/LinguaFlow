@@ -177,3 +177,6 @@ a:hover { color: var(--lf-terracotta-dark); }
 @media (max-width: 767.98px) {
   .card > table, .card .table { display: block; overflow-x: auto; white-space: nowrap; }
 }
+
+/* ---------- Weekly schedules ---------- */
+.lf-schedule li { line-height: 1.7; }

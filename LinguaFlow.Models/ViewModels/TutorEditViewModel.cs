@@ -30,7 +30,6 @@ namespace LinguaFlow.Models.ViewModels
 
         public List<Language> Languages { get; set; } = new List<Language>();
 
-        [Required(ErrorMessage = "Availability is required.")]
-        public string Availability { get; set; }
+        public List<ScheduleBlockInput> Blocks { get; set; } = new();
     }
 }

@@ -15,6 +15,8 @@ namespace LinguaFlow.BLL
 
     public record ScheduleResult(ScheduleOutcome Outcome, IReadOnlyList<string> Errors);
 
+    public record PreparedSchedule(List<TutorAvailability> Blocks, IReadOnlyList<string> Errors);
+
     /// <summary>The weekly schedule of each tutor: the blocks of time students pick lessons from.</summary>
     public class TutorScheduleService
     {
@@ -30,16 +32,11 @@ namespace LinguaFlow.BLL
         public List<TutorAvailability> GetBlocks(int tutorId) => _repository.GetByTutor(tutorId);
 
         /// <summary>
-        /// Checks the blocks and, if all are fine, replaces the tutor's schedule. Nothing is saved when any block is wrong.
-        /// Blocks that touch (10:00 to 12:00 and 12:00 to 14:00) are joined into one, so a 1.5 hour lesson can cross the join.
+        /// Checks the blocks without saving anything. Returns the blocks ready to save (touching blocks joined into one,
+        /// so a 1.5 hour lesson can cross the join) and every problem found.
         /// </summary>
-        public ScheduleResult Replace(int tutorId, IEnumerable<BlockInput> blocks)
+        public PreparedSchedule Prepare(IEnumerable<BlockInput> blocks)
         {
-            if (_tutorRepository.GetById(tutorId) == null)
-            {
-                return new ScheduleResult(ScheduleOutcome.TutorNotFound, Array.Empty<string>());
-            }
-
             var errors = new List<string>();
             var valid = new List<BlockInput>();
 
@@ -80,12 +77,25 @@ namespace LinguaFlow.BLL
                 }
             }
 
-            if (errors.Count > 0)
+            return new PreparedSchedule(joined, errors);
+        }
+
+        /// <summary>Checks the blocks and, if all are fine, replaces the tutor's schedule. Nothing is saved when any block is wrong.</summary>
+        public ScheduleResult Replace(int tutorId, IEnumerable<BlockInput> blocks)
+        {
+            if (_tutorRepository.GetById(tutorId) == null)
             {
-                return new ScheduleResult(ScheduleOutcome.Invalid, errors);
+                return new ScheduleResult(ScheduleOutcome.TutorNotFound, Array.Empty<string>());
             }
 
-            _repository.ReplaceAll(tutorId, joined);
+            var prepared = Prepare(blocks);
+
+            if (prepared.Errors.Count > 0)
+            {
+                return new ScheduleResult(ScheduleOutcome.Invalid, prepared.Errors);
+            }
+
+            _repository.ReplaceAll(tutorId, prepared.Blocks);
             return new ScheduleResult(ScheduleOutcome.Saved, Array.Empty<string>());
         }
 

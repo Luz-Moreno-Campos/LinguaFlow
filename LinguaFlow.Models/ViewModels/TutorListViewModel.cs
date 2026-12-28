@@ -13,6 +13,6 @@ namespace LinguaFlow.Models.ViewModels
         public string LastName { get; set; }
 
         public string LanguageName { get; set; }   
-        public string Availability { get; set; }
+        public List<TutorAvailability> Schedule { get; set; } = new();
     }
 }

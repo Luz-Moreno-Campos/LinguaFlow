@@ -34,6 +34,57 @@ namespace LinguaFlow.Models
             return $"{hour12}:{mins:00} {suffix}";
         }
 
+        /// <summary>
+        /// The schedule as short lines, Monday first. Days that have exactly the same times are joined, so
+        /// "Monday to Saturday" and "10:00 am to 3:00 pm" make one line instead of six.
+        /// </summary>
+        public static List<(string Days, string Times)> Summarize(IEnumerable<TutorAvailability> blocks)
+        {
+            var timesByDay = blocks
+                .GroupBy(b => b.Day)
+                .ToDictionary(
+                    g => g.Key,
+                    g => string.Join(", ", g
+                        .OrderBy(b => b.StartMinute)
+                        .Select(b => $"{FormatTime(b.StartMinute)} to {FormatTime(b.EndMinute)}")));
+
+            return timesByDay
+                .GroupBy(entry => entry.Value)
+                .Select(group => (Days: group.Select(e => e.Key).OrderBy(DayOrder).ToList(), Times: group.Key))
+                .OrderBy(line => DayOrder(line.Days[0]))
+                .Select(line => (DayNames(line.Days), line.Times))
+                .ToList();
+        }
+
+        /// <summary>[Mon, Tue, Wed] becomes "Monday to Wednesday", [Mon, Tue] "Monday and Tuesday", [Mon, Wed, Fri] "Monday, Wednesday and Friday".</summary>
+        private static string DayNames(List<DayOfWeek> days)
+        {
+            var runs = new List<List<DayOfWeek>>();
+
+            foreach (var day in days)
+            {
+                if (runs.Count > 0 && DayOrder(day) == DayOrder(runs[^1][^1]) + 1)
+                {
+                    runs[^1].Add(day);
+                }
+                else
+                {
+                    runs.Add(new List<DayOfWeek> { day });
+                }
+            }
+
+            var parts = runs.Select(run => run.Count switch
+            {
+                1 => run[0].ToString(),
+                2 => $"{run[0]} and {run[1]}",
+                _ => $"{run[0]} to {run[^1]}"
+            }).ToList();
+
+            return parts.Count == 1
+                ? parts[0]
+                : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1];
+        }
+
         public static string FormatBlock(DayOfWeek day, int startMinute, int endMinute)
             => $"{day} {FormatTime(startMinute)} to {FormatTime(endMinute)}";
     }

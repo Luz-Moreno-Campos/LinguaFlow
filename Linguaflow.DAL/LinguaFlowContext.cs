@@ -76,11 +76,6 @@ namespace Linguaflow.DAL
                 .Property(t => t.Bio)
                 .HasMaxLength(500);
 
-            modelBuilder.Entity<Tutor>()
-                .Property(t => t.Availability)
-                .IsRequired()
-                .HasMaxLength(200);
-
             // Tutor weekly schedule: blocks of time in minutes after midnight, deleted together with their tutor.
             modelBuilder.Entity<TutorAvailability>(entity =>
             {

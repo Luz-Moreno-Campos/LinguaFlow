@@ -1,6 +1,7 @@
 ﻿using LinguaFlow.BLL;
 using LinguaFlow.Models;
 using LinguaFlow.Models.ViewModels;
+using LinguaFlowUI.Schedules;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,12 +12,18 @@ namespace LinguaFlowUI.Controllers
         private readonly TutorService _tutorService;
         private readonly LanguageService _languageService;
         private readonly CourseService _courseService;
+        private readonly TutorScheduleService _scheduleService;
 
-        public TutorController(TutorService tutorService, LanguageService languageService, CourseService courseService)
+        public TutorController(
+            TutorService tutorService,
+            LanguageService languageService,
+            CourseService courseService,
+            TutorScheduleService scheduleService)
         {
             _tutorService = tutorService;
             _languageService = languageService;
             _courseService = courseService;
+            _scheduleService = scheduleService;
         }
 
         [Authorize(Roles = "Admin")]
@@ -36,7 +43,7 @@ namespace LinguaFlowUI.Controllers
                     FirstName = t.FirstName,
                     LastName = t.LastName,
                     LanguageName = t.Language?.Name,
-                    Availability = t.Availability
+                    Schedule = t.AvailabilitySlots.ToList()
                 }).ToList()
             };
 
@@ -93,6 +100,8 @@ namespace LinguaFlowUI.Controllers
         [HttpPost]
         public IActionResult Create(TutorCreateViewModel vm)
         {
+            var schedule = ScheduleForm.Validate(_scheduleService, vm.Blocks, ModelState);
+
             if (!ModelState.IsValid)
             {
                 vm.Languages = _languageService.GetAll();
@@ -106,7 +115,7 @@ namespace LinguaFlowUI.Controllers
                 Email = vm.Email.Trim(),
                 Bio = vm.Bio,
                 LanguageId = vm.LanguageId,
-                Availability = vm.Availability
+                AvailabilitySlots = schedule.Blocks
             };
 
             try
@@ -143,7 +152,7 @@ namespace LinguaFlowUI.Controllers
                 EmailIsLocked = !string.IsNullOrEmpty(tutor.Email),
                 Bio = tutor.Bio,
                 LanguageId = tutor.LanguageId,
-                Availability = tutor.Availability,
+                Blocks = ScheduleForm.ToRows(tutor.AvailabilitySlots),
                 Languages = _languageService.GetAll()
             };
 
@@ -163,6 +172,8 @@ namespace LinguaFlowUI.Controllers
             var emailIsLocked = !string.IsNullOrEmpty(existing.Email);
             var email = emailIsLocked ? existing.Email : vm.Email?.Trim();
 
+            var schedule = ScheduleForm.Validate(_scheduleService, vm.Blocks, ModelState);
+
             if (!ModelState.IsValid)
             {
                 vm.Email = email;
@@ -177,11 +188,11 @@ namespace LinguaFlowUI.Controllers
             existing.Email = string.IsNullOrWhiteSpace(email) ? null : email;
             existing.Bio = vm.Bio;
             existing.LanguageId = vm.LanguageId;
-            existing.Availability = vm.Availability;
 
             try
             {
                 _tutorService.UpdateTutor(existing);
+                _scheduleService.Replace(existing.Id, schedule.Blocks.Select(b => new BlockInput(b.Day, b.StartMinute, b.EndMinute)));
             }
             catch (InvalidOperationException ex)
             {
@@ -235,7 +246,7 @@ namespace LinguaFlowUI.Controllers
                 Email = tutor.Email,
                 Bio = tutor.Bio,
                 LanguageName = tutor.Language?.Name,
-                Availability = tutor.Availability
+                Schedule = tutor.AvailabilitySlots.ToList()
             };
         }
     }

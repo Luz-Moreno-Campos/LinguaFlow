@@ -29,6 +29,7 @@ namespace Linguaflow.DAL
         {
             var query = _context.Tutors
                 .Include(t => t.Language)
+                .Include(t => t.AvailabilitySlots)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(searchName))
@@ -49,6 +50,7 @@ namespace Linguaflow.DAL
         public List<Tutor> GetTutorsByLanguage(int languageId)
         {
             return _context.Tutors
+                .Include(t => t.AvailabilitySlots)
                 .Where(t => t.LanguageId == languageId)
                 .OrderBy(t => t.Id)
                 .ToList();
@@ -58,6 +60,7 @@ namespace Linguaflow.DAL
         {
             return _context.Tutors
                 .Include(t => t.Language)
+                .Include(t => t.AvailabilitySlots)
                 .FirstOrDefault(t => t.Id == id);
         }
 
@@ -65,6 +68,7 @@ namespace Linguaflow.DAL
         {
             return _context.Tutors
                 .Include(t => t.Language)
+                .Include(t => t.AvailabilitySlots)
                 .FirstOrDefault(t => t.Email == email);
         }
 

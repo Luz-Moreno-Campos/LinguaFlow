@@ -1,0 +1,20 @@
+@using LinguaFlow.Models
+@model IEnumerable<TutorAvailability>
+
+@{
+    var days = WeeklySchedule.Summarize(Model ?? Enumerable.Empty<TutorAvailability>());
+}
+
+@if (days.Count == 0)
+{
+    <span class="text-muted">No schedule set yet.</span>
+}
+else
+{
+    <ul class="lf-schedule list-unstyled mb-0">
+        @foreach (var day in days)
+        {
+            <li><strong>@day.Days</strong> @day.Times</li>
+        }
+    </ul>
+}

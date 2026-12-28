@@ -26,7 +26,7 @@ The solution is divided into four main projects:
 ## 📸 Key Features & Workflow (UI Flow)
 
 ### 👤 Anonymous Users
-* **Landing Page & Explore Tutors:** Browse available tutors by language, language courses, and availability schedules.
+* **Landing Page & Explore Tutors:** Browse available tutors by language, language courses, and each tutor's weekly schedule.
 * **Authentication Prompt:** Viewing tutors and courses is open to all visitors, but enrolling requires logging in or registering.
 * **Registration:** Anyone can register with their name, email and password. New accounts get the `Student` role and a student profile (or are linked to the profile an admin already created with the same email). If an admin already created a tutor with that email, the account gets the `Tutor` role instead. The confirmation link is sent by email.
 
@@ -44,13 +44,13 @@ The solution is divided into four main projects:
 ### 🛡️ Admin Role
 * **Dashboard & Metrics:** Total students, tutors and enrollments, payments received and pending, and tutor fees pending.
 * **Payments page:** Lists every student payment and tutor fee. The admin records a payment as received (choosing E-transfer or Debit/credit card), which confirms the enrollment, and marks tutor fees as paid.
-* **Tutor Management:** Full CRUD functionality, detailed profile views, and filtering options by name and language.
+* **Tutor Management:** Full CRUD functionality, detailed profile views, and filtering options by name and language. The admin sets each tutor's weekly schedule.
 * **Student Management:** Full CRUD functionality, filtering options  and detailed views for registered students.
 * **Enrollment Oversight:** Comprehensive listing of all system enrollments with multi-criteria filtering (by Student, Tutor, Course, and Status). The admin can also set a status by hand; this needs a written reason, and every manual change is logged (who, when, from and to, and the reason) and shown on the enrollment's details page.
 
 ### 🧑‍🏫 Tutor Role
 * **Registration:** An admin creates the tutor with an email. When that person registers with the same email, the account is linked to the tutor profile. The email cannot be changed once set.
-* **Tutor Panel:** `My Students` (enrollments and the student's email), `My Fees` (pending and paid totals) and `My Profile` (edit bio, availability and password; the name and email are managed by the admin). A tutor only sees their own data.
+* **Tutor Panel:** `My Students` (enrollments and the student's email), `My Fees` (pending and paid totals) and `My Profile` (edit bio, weekly schedule and password; the name and email are managed by the admin). A tutor only sees their own data.
 
 ---
 
@@ -86,6 +86,8 @@ The domain model consists of **7 core entities** managed via EF Core Code-First 
 * **`Enrollment`:** Central join entity connecting `Student`, `Tutor`, and `Course`. Tracks registration state (`PendingConfirmation`, `Confirmed`, `Active`, `Cancelled`).
 * **`Payment`:** Auto-generated upon enrollment. Stores the course price, GST, retail sales tax, the total, the status, the method and the date paid.
 * **`TutorFee`:** Auto-generated upon enrollment: 60% of the course price before tax.
+
+Two supporting entities complete the model: `EnrollmentStatusChange` (the log of manual status changes) and `TutorAvailability` (one block of a tutor's weekly schedule: a weekday, a start and an end time, in Winnipeg time, in 30-minute steps; each block is at least 1 hour long and blocks of the same day cannot overlap).
 
 *(Note: Admin is implemented strictly as a role with dedicated Controllers, Services, and Views, rather than a standalone domain entity).*
 
@@ -142,6 +144,7 @@ The tests run the real repositories, services and the whole web application agai
 * **Enrollment rules:** creating the pending payment and tutor fee, duplicate and unknown course/tutor, enrolling again after cancelling, students cancelling only their own enrollments, valid statuses only.
 * **Payments:** the tax breakdown and rounding, marking payments and tutor fees as paid, the admin confirming the enrollment, the dashboard totals, and students being unable to use the admin payment pages.
 * **Status overrides:** the reason is required and each change is logged.
+* **Weekly schedules:** the rules (30-minute steps, at least 1 hour, no overlaps, touching blocks joined), a wrong block leaving the old schedule untouched, the admin and tutor forms, and the schedule shown on the tutor pages.
 * **Emails:** the confirmation email and link, the payment and confirmation emails, and the development file delivery.
 * **Card payments:** the Stripe signature check (using signatures built the way Stripe builds them), wrong amount or currency refused, a repeated notification doing nothing. The tests never call Stripe.
 * **Tutor accounts:** linking by email, the tutor panel, and a tutor never seeing another tutor's data.

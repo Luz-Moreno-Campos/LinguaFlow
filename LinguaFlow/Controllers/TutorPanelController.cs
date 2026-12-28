@@ -4,6 +4,7 @@ using LinguaFlow.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using LinguaFlowUI.Schedules;
 
 namespace LinguaFlowUI.Controllers
 {
@@ -18,13 +19,16 @@ namespace LinguaFlowUI.Controllers
         private readonly EnrollmentService _enrollmentService;
         private readonly TutorFeeService _tutorFeeService;
         private readonly UserManager<IdentityUser> _userManager;
+        private readonly TutorScheduleService _scheduleService;
 
         public TutorPanelController(
             TutorService tutorService,
             EnrollmentService enrollmentService,
             TutorFeeService tutorFeeService,
-            UserManager<IdentityUser> userManager)
+            UserManager<IdentityUser> userManager,
+            TutorScheduleService scheduleService)
         {
+            _scheduleService = scheduleService;
             _tutorService = tutorService;
             _enrollmentService = enrollmentService;
             _tutorFeeService = tutorFeeService;
@@ -102,7 +106,7 @@ namespace LinguaFlowUI.Controllers
                 Email = tutor.Email ?? string.Empty,
                 LanguageName = tutor.Language?.Name ?? string.Empty,
                 Bio = tutor.Bio,
-                Availability = tutor.Availability
+                Schedule = tutor.AvailabilitySlots.ToList()
             });
         }
 
@@ -121,7 +125,7 @@ namespace LinguaFlowUI.Controllers
                 LastName = tutor.LastName,
                 Email = tutor.Email ?? string.Empty,
                 Bio = tutor.Bio,
-                Availability = tutor.Availability
+                Blocks = ScheduleForm.ToRows(tutor.AvailabilitySlots)
             });
         }
 
@@ -144,6 +148,8 @@ namespace LinguaFlowUI.Controllers
             {
                 ModelState.AddModelError("CurrentPassword", "Current password is required to set a new password.");
             }
+
+            var schedule = ScheduleForm.Validate(_scheduleService, model.Blocks, ModelState);
 
             if (!ModelState.IsValid)
             {
@@ -171,8 +177,8 @@ namespace LinguaFlowUI.Controllers
             }
 
             tutor.Bio = model.Bio;
-            tutor.Availability = model.Availability;
             _tutorService.UpdateTutor(tutor);
+            _scheduleService.Replace(tutor.Id, schedule.Blocks.Select(b => new BlockInput(b.Day, b.StartMinute, b.EndMinute)));
 
             TempData["SuccessMessage"] = "Profile updated successfully!";
 

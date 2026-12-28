@@ -35,9 +35,8 @@
                     </div>
 
                     <div class="col-12">
-                        <label class="form-label fw-semibold">Availability</label>
-                        <input asp-for="Availability" class="form-control" />
-                        <span asp-validation-for="Availability" class="text-danger"></span>
+                        <label class="form-label fw-semibold">Weekly schedule</label>
+                        <partial name="_ScheduleEditor" model="Model.Blocks" />
                     </div>
 
                     <div class="col-12">
