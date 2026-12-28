@@ -241,7 +241,7 @@ namespace LinguaFlow.Tests
             Assert.Contains("Account number", toStudent.HtmlBody);
             Assert.Contains("Reply to this email with your payment receipt", toStudent.HtmlBody);
             Assert.Contains("email confirming your enrollment", toStudent.HtmlBody);
-            Assert.Contains("within 24 hours", toStudent.HtmlBody);
+            Assert.Contains("email with the link to connect to your lesson", toStudent.HtmlBody);
             Assert.Contains(app.SentEmails.All, e => e.To == "tutor@linguaflow.com" && e.Subject.StartsWith("New enrollment request"));
         }
 
@@ -265,7 +265,7 @@ namespace LinguaFlow.Tests
                 Assert.Equal(EnrollmentStatus.Confirmed, (await context.Enrollments.SingleAsync()).Status);
             });
             var confirmed = Assert.Single(app.SentEmails.All, e => e.To == StudentEmail && e.Subject == "Your enrollment is confirmed");
-            Assert.Contains("within 24 hours", confirmed.HtmlBody);
+            Assert.Contains("email with the link to connect to your lesson", confirmed.HtmlBody);
             Assert.Contains(app.SentEmails.All, e => e.To == "tutor@linguaflow.com" && e.Subject.StartsWith("Enrollment confirmed"));
         }
 

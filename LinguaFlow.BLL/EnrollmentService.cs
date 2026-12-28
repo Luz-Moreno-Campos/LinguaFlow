@@ -84,7 +84,7 @@ namespace LinguaFlow.BLL
                 // Checking that the times are free and saving happen in one transaction.
                 var lessonErrors = _enrollmentRepo.InSerializableTransaction(() =>
                 {
-                    var errors = _booking.Check(tutorId, picked);
+                    var errors = _booking.Check(tutorId, picked, studentId);
 
                     if (errors.Count == 0)
                     {
@@ -210,6 +210,27 @@ namespace LinguaFlow.BLL
             if (current.Status == status)
             {
                 return StatusChangeOutcome.Unchanged;
+            }
+
+            // Bringing back a cancelled enrollment: its times may have been taken in the meantime.
+            var reactivating = current.Status == EnrollmentStatus.Cancelled && current.Lessons.Count > 0;
+
+            if (reactivating)
+            {
+                var lessons = current.Lessons
+                    .Select(l => new LessonInput(l.Day, l.StartMinute, l.DurationMinutes))
+                    .ToList();
+
+                return _enrollmentRepo.InSerializableTransaction(() =>
+                {
+                    if (_booking.Check(current.TutorId, lessons, current.StudentId, current.Id).Count > 0)
+                    {
+                        return StatusChangeOutcome.TimesTaken;
+                    }
+
+                    _enrollmentRepo.ChangeStatus(id, status, trimmed, adminEmail, DateTime.UtcNow);
+                    return StatusChangeOutcome.Updated;
+                });
             }
 
             _enrollmentRepo.ChangeStatus(id, status, trimmed, adminEmail, DateTime.UtcNow);

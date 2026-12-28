@@ -53,12 +53,17 @@ namespace LinguaFlow.BLL
             return free;
         }
 
-        /// <summary>Checks every lesson and returns every problem found (an empty list means the lessons can be booked).</summary>
-        public IReadOnlyList<string> Check(int tutorId, IEnumerable<LessonInput> lessons)
+        /// <summary>
+        /// Checks every lesson and returns every problem found (an empty list means the lessons can be booked).
+        /// A student cannot have two lessons at the same time, even with different tutors. When an existing enrollment is
+        /// being checked (reactivated), pass its id so its own lessons are not counted as taken.
+        /// </summary>
+        public IReadOnlyList<string> Check(int tutorId, IEnumerable<LessonInput> lessons, int studentId, int? exceptEnrollmentId = null)
         {
             var errors = new List<string>();
             var blocks = _availability.GetByTutor(tutorId);
-            var booked = _enrollments.GetBookedLessons(tutorId);
+            var booked = _enrollments.GetBookedLessons(tutorId, exceptEnrollmentId);
+            var own = _enrollments.GetStudentLessons(studentId, exceptEnrollmentId);
             var accepted = new List<LessonInput>();
             var count = 0;
 
@@ -91,6 +96,12 @@ namespace LinguaFlow.BLL
                 if (!blocks.Any(b => b.Day == lesson.Day && b.StartMinute <= lesson.StartMinute && b.EndMinute >= end))
                 {
                     errors.Add($"{text} is outside the tutor's schedule.");
+                    continue;
+                }
+
+                if (own.Any(o => o.Day == lesson.Day && Overlaps(o.StartMinute, o.EndMinute, lesson.StartMinute, end)))
+                {
+                    errors.Add($"{text}: you already have another lesson at this time.");
                     continue;
                 }
 

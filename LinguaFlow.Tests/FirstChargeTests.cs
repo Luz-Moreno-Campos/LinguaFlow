@@ -53,6 +53,20 @@ namespace LinguaFlow.Tests
         }
 
         [Fact]
+        public void TheFirstClassIsTheFirstDayOfTheNextWeekThatTheStudentChose_NotTheMonday()
+        {
+            using var db = new TestDatabase();
+
+            // Tuesday December 22, 2026: the next week starts Monday December 28, but the student only has Wednesdays and Fridays.
+            var enrollment = EnrollOn(db, "2026-12-22T12:00:00-06:00", db.Business, Lesson(DayOfWeek.Friday), Lesson(DayOfWeek.Wednesday));
+
+            Assert.Equal(new DateOnly(2026, 12, 30), enrollment.FirstClassDate);
+            Assert.Equal(new DateOnly(2026, 12, 30), enrollment.Payment.PeriodStart);
+            // Only Wednesday December 30 and Thursday... Friday January 1 is next month, so December has one class left.
+            Assert.Equal(1m, enrollment.Payment.Hours);
+        }
+
+        [Fact]
         public void EnrollingOnThe20th_ChargesOnlyTheClassesLeftInThatMonth()
         {
             using var db = new TestDatabase();

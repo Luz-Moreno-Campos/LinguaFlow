@@ -61,7 +61,10 @@ namespace LinguaFlow.BLL
         ReasonRequired,
 
         /// <summary>The enrollment already has that status.</summary>
-        Unchanged
+        Unchanged,
+
+        /// <summary>A cancelled enrollment cannot come back because its lesson times were taken in the meantime.</summary>
+        TimesTaken
     }
 
     public enum MarkPaidOutcome

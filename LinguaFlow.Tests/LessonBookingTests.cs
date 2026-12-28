@@ -273,6 +273,109 @@ namespace LinguaFlow.Tests
             Assert.Equal((540, 1020), (monday.StartMinute, monday.EndMinute));
         }
 
+        private static EnrollResult EnrollAnaWithJulien(TestDatabase db, params LessonInput[] lessons)
+            => db.Enrollments.Enroll(db.Ana.Id, db.Travel.Id, db.Julien.Id, lessons);
+
+        [Fact]
+        public void Enroll_TheSameTimeWithAnotherTutor_IsRefused_AndCreatesNothing()
+        {
+            using var db = new TestDatabase();
+            Assert.True(EnrollAna(db, Lesson(DayOfWeek.Monday, 10, 60)).Succeeded);
+
+            // Monday 10:30 to 11:30 overlaps Monday 10:00 to 11:00, even though the tutor is a different one.
+            var result = EnrollAnaWithJulien(db, Lesson(DayOfWeek.Monday, 10, 60, 30));
+
+            Assert.Equal(EnrollmentError.InvalidLessons, result.Error);
+            Assert.Equal("Monday 10:30 am to 11:30 am: you already have another lesson at this time.", Assert.Single(result.LessonErrors));
+            Assert.Single(db.Enrollments.GetAll());
+        }
+
+        [Fact]
+        public void Enroll_ALessonThatOnlyTouchesAnotherOneOfTheStudent_IsAccepted()
+        {
+            using var db = new TestDatabase();
+            Assert.True(EnrollAna(db, Lesson(DayOfWeek.Monday, 10, 60)).Succeeded);
+
+            Assert.True(EnrollAnaWithJulien(db, Lesson(DayOfWeek.Monday, 11, 60)).Succeeded);
+        }
+
+        [Fact]
+        public void Enroll_TheSameTimeAsACancelledLessonOfTheStudent_IsAccepted()
+        {
+            using var db = new TestDatabase();
+            var first = EnrollAna(db, Lesson(DayOfWeek.Monday, 10, 60));
+            db.Enrollments.CancelByStudent(db.Ana.Id, first.Enrollment!.Id);
+
+            Assert.True(EnrollAnaWithJulien(db, Lesson(DayOfWeek.Monday, 10, 60)).Succeeded);
+        }
+
+        [Fact]
+        public void Enroll_AnotherStudentCanHaveTheSameTimeWithAnotherTutor()
+        {
+            using var db = new TestDatabase();
+            Assert.True(EnrollAna(db, Lesson(DayOfWeek.Monday, 10, 60)).Succeeded);
+
+            Assert.True(db.Enrollments.Enroll(db.Ben.Id, db.Travel.Id, db.Julien.Id, new[] { Lesson(DayOfWeek.Monday, 10, 60) }).Succeeded);
+        }
+
+        [Fact]
+        public void BringingBackACancelledEnrollment_WhenItsTimesAreFree_Works()
+        {
+            using var db = new TestDatabase();
+            var enrollment = EnrollAna(db, Lesson(DayOfWeek.Monday, 10, 60)).Enrollment!;
+            db.Enrollments.CancelByStudent(db.Ana.Id, enrollment.Id);
+
+            var outcome = db.Enrollments.ChangeStatusByAdmin(enrollment.Id, EnrollmentStatus.Confirmed, "Student asked to come back", "admin@linguaflow.com");
+
+            Assert.Equal(StatusChangeOutcome.Updated, outcome);
+            Assert.Equal(EnrollmentStatus.Confirmed, db.Enrollments.GetById(enrollment.Id).Status);
+        }
+
+        [Fact]
+        public void BringingBackACancelledEnrollment_WhenAnotherStudentTookItsTimes_IsRefused_AndChangesNothing()
+        {
+            using var db = new TestDatabase();
+            var enrollment = EnrollAna(db, Lesson(DayOfWeek.Monday, 10, 60)).Enrollment!;
+            db.Enrollments.CancelByStudent(db.Ana.Id, enrollment.Id);
+            Assert.True(EnrollBen(db, Lesson(DayOfWeek.Monday, 10, 60)).Succeeded);
+
+            var outcome = db.Enrollments.ChangeStatusByAdmin(enrollment.Id, EnrollmentStatus.Confirmed, "Student asked to come back", "admin@linguaflow.com");
+
+            Assert.Equal(StatusChangeOutcome.TimesTaken, outcome);
+            var after = db.Enrollments.GetById(enrollment.Id);
+            Assert.Equal(EnrollmentStatus.Cancelled, after.Status);
+            Assert.Empty(after.StatusChanges);
+        }
+
+        [Fact]
+        public void BringingBackACancelledEnrollment_WhenTheStudentBookedThatTimeElsewhere_IsRefused()
+        {
+            using var db = new TestDatabase();
+            var enrollment = EnrollAna(db, Lesson(DayOfWeek.Monday, 10, 60)).Enrollment!;
+            db.Enrollments.CancelByStudent(db.Ana.Id, enrollment.Id);
+            Assert.True(EnrollAnaWithJulien(db, Lesson(DayOfWeek.Monday, 10, 60)).Succeeded);
+
+            var outcome = db.Enrollments.ChangeStatusByAdmin(enrollment.Id, EnrollmentStatus.Confirmed, "Student asked to come back", "admin@linguaflow.com");
+
+            Assert.Equal(StatusChangeOutcome.TimesTaken, outcome);
+        }
+
+        [Fact]
+        public void BringingBackACancelledEnrollment_WithoutLessons_StillWorks()
+        {
+            using var db = new TestDatabase();
+            var enrollment = EnrollAna(db, Lesson(DayOfWeek.Monday, 10, 60)).Enrollment!;
+            db.Enrollments.CancelByStudent(db.Ana.Id, enrollment.Id);
+            // An enrollment made before lessons existed has none.
+            db.Context.EnrollmentLessons.RemoveRange(db.Context.EnrollmentLessons.Where(l => l.EnrollmentId == enrollment.Id));
+            db.Context.SaveChanges();
+            db.Context.ChangeTracker.Clear();
+
+            var outcome = db.Enrollments.ChangeStatusByAdmin(enrollment.Id, EnrollmentStatus.Confirmed, "Student asked to come back", "admin@linguaflow.com");
+
+            Assert.Equal(StatusChangeOutcome.Updated, outcome);
+        }
+
         [Theory]
         [InlineData(60, "1 hour")]
         [InlineData(90, "1.5 hours")]

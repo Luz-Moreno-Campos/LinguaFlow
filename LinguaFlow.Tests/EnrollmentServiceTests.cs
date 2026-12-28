@@ -89,7 +89,8 @@ namespace LinguaFlow.Tests
             using var db = new TestDatabase();
             db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
-            var second = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Julien.Id, db.Lessons(db.Julien.Id));
+            // A different time: one student cannot have two lessons at the same time.
+            var second = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Julien.Id, new[] { new LessonInput(DayOfWeek.Tuesday, 600, 60) });
 
             Assert.True(second.Succeeded);
             Assert.Equal(2, db.Enrollments.GetAll().Count);

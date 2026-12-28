@@ -266,6 +266,10 @@ namespace LinguaFlowUI.Controllers
                 case StatusChangeOutcome.Unchanged:
                     TempData["ErrorMessage"] = "The enrollment already has that status.";
                     break;
+                case StatusChangeOutcome.TimesTaken:
+                    TempData["ErrorMessage"] = "This enrollment was not brought back: its lesson times were taken in the meantime. " +
+                        "The student has to choose new times for the lessons by enrolling again.";
+                    break;
                 default:
                     TempData["ErrorMessage"] = "The status could not be updated.";
                     break;

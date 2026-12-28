@@ -66,12 +66,28 @@ namespace Linguaflow.DAL
         }
 
 
-        /// <summary>The weekly lessons of a tutor that are taken: every lesson of an enrollment that is not cancelled.</summary>
-        public List<EnrollmentLesson> GetBookedLessons(int tutorId)
+        /// <summary>
+        /// The weekly lessons of a tutor that are taken: every lesson of an enrollment that is not cancelled
+        /// (leaving out one enrollment, when it is the one being checked).
+        /// </summary>
+        public List<EnrollmentLesson> GetBookedLessons(int tutorId, int? exceptEnrollmentId = null)
         {
             return _context.EnrollmentLessons
                 .AsNoTracking()
-                .Where(l => l.Enrollment.TutorId == tutorId && l.Enrollment.Status != EnrollmentStatus.Cancelled)
+                .Where(l => l.Enrollment.TutorId == tutorId
+                            && l.Enrollment.Status != EnrollmentStatus.Cancelled
+                            && l.EnrollmentId != exceptEnrollmentId)
+                .ToList();
+        }
+
+        /// <summary>The weekly lessons a student already has with any tutor (cancelled enrollments do not count).</summary>
+        public List<EnrollmentLesson> GetStudentLessons(int studentId, int? exceptEnrollmentId = null)
+        {
+            return _context.EnrollmentLessons
+                .AsNoTracking()
+                .Where(l => l.Enrollment.StudentId == studentId
+                            && l.Enrollment.Status != EnrollmentStatus.Cancelled
+                            && l.EnrollmentId != exceptEnrollmentId)
                 .ToList();
         }
 

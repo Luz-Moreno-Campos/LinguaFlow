@@ -78,7 +78,7 @@ namespace LinguaFlow.BLL
             student.Append("<li>Make the payment.</li>");
             student.Append("<li><strong>Reply to this email with your payment receipt</strong> (a screenshot or PDF is fine).</li>");
             student.Append("<li>We check the payment and confirm your enrollment. You will receive an email confirming your enrollment.</li>");
-            student.Append("<li>Your instructor will contact you within 24 hours to schedule your first lesson.</li>");
+            student.Append("<li>You will receive an email with the link to connect to your lesson.</li>");
             student.Append("</ol>");
             student.Append($"<p>{H(_instructions.SchoolName)}</p>");
 
@@ -107,7 +107,7 @@ namespace LinguaFlow.BLL
                 $"<p>Hi {H(e.Student.FirstName)},</p>" +
                 $"<p>We received your payment of <strong>{Money(e.Payment.Amount)}</strong> ({H(NotificationService.ReferenceFor(e.Id))}). " +
                 $"Your enrollment in <strong>{H(e.Course.Title)}</strong> is confirmed.</p>" +
-                $"<p>Your instructor, {H(e.Tutor.FirstName)} {H(e.Tutor.LastName)}, will contact you within 24 hours to schedule your first lesson.</p>" +
+                $"<p>Your instructor is {H(e.Tutor.FirstName)} {H(e.Tutor.LastName)}. You will receive an email with the link to connect to your lesson.</p>" +
                 LessonsBlock(e) +
                 $"<p>{H(_instructions.SchoolName)}</p>";
 
