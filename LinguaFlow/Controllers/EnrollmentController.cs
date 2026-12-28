@@ -285,6 +285,6 @@ namespace LinguaFlowUI.Controllers
 
         /// <summary>The month a payment covers, for example "March 2026"; payments made before billing by the hour have none.</summary>
         private static string PaymentLabel(Payment payment)
-            => payment.PeriodEnd?.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "Payment";
+            => BillingCalendar.PeriodLabel(payment, "Payment");
     }
 }

@@ -202,7 +202,7 @@ namespace LinguaFlow.BLL
         }
 
         private static string MonthName(Payment payment)
-            => (payment.PeriodEnd ?? DateOnly.FromDateTime(payment.CreatedAt)).ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+            => BillingCalendar.PeriodLabel(payment, DateOnly.FromDateTime(payment.CreatedAt).ToString("MMMM yyyy", CultureInfo.InvariantCulture));
 
         /// <summary>
         /// For the first payment, the start date in large text; then the weekly lessons, and the classes this payment covers
@@ -242,7 +242,7 @@ namespace LinguaFlow.BLL
                 var lessons = e.Lessons.Select(l => new LessonInput(l.Day, l.StartMinute, l.DurationMinutes)).ToList();
                 var sessions = BillingCalendar.Sessions(lessons, payment.PeriodStart.Value, payment.PeriodEnd.Value);
 
-                html.Append($"<h3>Lessons you are paying for ({payment.PeriodStart.Value.ToString("MMMM yyyy", CultureInfo.InvariantCulture)})</h3>");
+                html.Append($"<h3>Lessons you are paying for ({BillingCalendar.PeriodLabel(payment.PeriodStart.Value, payment.PeriodEnd.Value)})</h3>");
                 html.Append("<table cellpadding=\"4\">");
 
                 foreach (var session in sessions)

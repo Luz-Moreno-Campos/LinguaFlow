@@ -1,0 +1,114 @@
+@model LinguaFlow.Models.ViewModels.InvoiceReviewViewModel
+
+@{
+    Layout = "_UserPanelLayout";
+    var i = 0;
+}
+
+<div class="container py-4">
+    <h2 class="fw-bold mb-2">Review invoices: @Model.MonthLabel</h2>
+    <p class="text-muted">
+        Every ticked student is invoiced and emailed when you click <strong>Create and email the invoices</strong>.
+        Untick a student to leave them out and write the reason. To charge a student for several months, choose the first and last month,
+        then click <strong>Recalculate</strong> to see the amount. Amounts include GST and retail sales tax.
+    </p>
+
+    @if (Model.Errors.Any())
+    {
+        <div class="alert alert-danger" role="alert">
+            <ul class="mb-0">
+                @foreach (var error in Model.Errors)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        </div>
+    }
+
+    @if (!Model.Rows.Any())
+    {
+        <div class="card shadow-sm p-3">
+            <p class="text-muted mb-0">There are no confirmed enrollments to invoice.</p>
+        </div>
+    }
+    else
+    {
+        <form asp-action="CreateInvoices" method="post">
+            <input type="hidden" name="Month" value="@Model.Month" />
+            <div class="card shadow-sm p-3 mb-3">
+                <table class="table align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Invoice</th>
+                            <th>Student</th>
+                            <th>Course</th>
+                            <th>From</th>
+                            <th>To</th>
+                            <th>Classes</th>
+                            <th class="text-end">Amount</th>
+                            <th>Reason if not invoiced</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.Rows)
+                        {
+                            var canInvoice = row.Problem.Length == 0;
+                            <tr class="@(canInvoice ? "" : "text-muted")">
+                                <td>
+                                    <input type="hidden" name="Rows[@i].EnrollmentId" value="@row.EnrollmentId" />
+                                    @if (canInvoice)
+                                    {
+                                        <input type="checkbox" class="form-check-input" name="Rows[@i].Include" value="true" checked="@row.Include" aria-label="Invoice @row.Student" />
+                                        <input type="hidden" name="Rows[@i].Include" value="false" />
+                                    }
+                                    else
+                                    {
+                                        <input type="checkbox" class="form-check-input" disabled aria-label="@row.Student cannot be invoiced" />
+                                    }
+                                </td>
+                                <td>@row.Student</td>
+                                <td>@row.Course</td>
+                                <td>
+                                    <select name="Rows[@i].FromMonth" class="form-select form-select-sm" aria-label="First month for @row.Student">
+                                        @foreach (var m in Model.Months)
+                                        {
+                                            <option value="@m.Value" selected="@(m.Value == row.FromMonth)">@m.Label</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td>
+                                    <select name="Rows[@i].ToMonth" class="form-select form-select-sm" aria-label="Last month for @row.Student">
+                                        @foreach (var m in Model.Months)
+                                        {
+                                            <option value="@m.Value" selected="@(m.Value == row.ToMonth)">@m.Label</option>
+                                        }
+                                    </select>
+                                </td>
+                                @if (canInvoice)
+                                {
+                                    <td>@row.Classes (@row.Hours h)<div class="small text-muted">@row.PeriodText</div></td>
+                                    <td class="text-end">$@row.Total.ToString("N2")</td>
+                                    <td>
+                                        <input type="text" name="Rows[@i].Reason" value="@row.Reason" maxlength="200"
+                                               class="form-control form-control-sm @(row.ReasonMissing ? "is-invalid" : "")"
+                                               aria-label="Reason @row.Student is not invoiced" />
+                                    </td>
+                                }
+                                else
+                                {
+                                    <td colspan="3">@row.Problem</td>
+                                }
+                            </tr>
+                            i++;
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-outline-secondary" formaction="@Url.Action("RecalculateInvoices")">Recalculate</button>
+                <button type="submit" class="btn btn-primary">Create and email the invoices</button>
+                <a asp-action="Payments" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    }
+</div>

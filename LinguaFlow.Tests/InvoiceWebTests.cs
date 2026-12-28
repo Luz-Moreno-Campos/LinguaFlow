@@ -46,14 +46,36 @@ namespace LinguaFlow.Tests
             return (app, student, admin);
         }
 
-        private static Task<HttpResponseMessage> CreateInvoicesAsync(HttpClient admin, string month)
-            => admin.GetTokenAsync("/Admin/Payments").ContinueWith(t => admin.PostFormAsync("/Admin/CreateInvoices", new Dictionary<string, string>
+        private sealed record Row(int EnrollmentId, bool Include, string From, string To, string Reason = "");
+
+        private static async Task<int> EnrollmentIdAsync(WebApp app)
+        {
+            var id = 0;
+            await app.WithServicesAsync(async services =>
+                id = (await services.GetRequiredService<LinguaFlowContext>().Enrollments.OrderBy(e => e.Id).FirstAsync()).Id);
+            return id;
+        }
+
+        private static async Task<HttpResponseMessage> PostRowsAsync(HttpClient admin, string action, string month, params Row[] rows)
+        {
+            var fields = new Dictionary<string, string> { ["Month"] = month };
+            for (var i = 0; i < rows.Length; i++)
             {
-                ["month"] = month
-            }, t.Result)).Unwrap();
+                fields[$"Rows[{i}].EnrollmentId"] = rows[i].EnrollmentId.ToString();
+                if (rows[i].Include) fields[$"Rows[{i}].Include"] = "true";
+                fields[$"Rows[{i}].FromMonth"] = rows[i].From;
+                fields[$"Rows[{i}].ToMonth"] = rows[i].To;
+                fields[$"Rows[{i}].Reason"] = rows[i].Reason;
+            }
+
+            return await admin.PostFormAsync("/Admin/" + action, fields, await admin.GetTokenAsync("/Admin/Payments"));
+        }
+
+        private static async Task<HttpResponseMessage> CreateInvoicesAsync(WebApp app, HttpClient admin, string month)
+            => await PostRowsAsync(admin, "CreateInvoices", month, new Row(await EnrollmentIdAsync(app), true, month, month));
 
         [Fact]
-        public async Task PaymentsPage_OffersThisMonthAndTheNextTwo_WithTheNextMonthSelected_AndAskForConfirmation()
+        public async Task PaymentsPage_OffersThisMonthAndTheNextTwelve_WithTheNextMonthSelected_AndNoInvoiceIsCreatedFromIt()
         {
             var (app, _, admin) = await ConfirmedStudentAsync();
             using var _app = app;
@@ -62,9 +84,116 @@ namespace LinguaFlow.Tests
 
             Assert.Contains("<option value=\"2026-12\">December 2026</option>", html);
             Assert.Matches("<option value=\"2027-01\"[^>]*selected[^>]*>January 2027</option>", html);
-            Assert.Contains("<option value=\"2027-02\">February 2027</option>", html);
-            Assert.DoesNotContain("2027-03", html);
-            Assert.Contains("id=\"invoiceModal\"", html);
+            Assert.Contains("<option value=\"2027-12\">December 2027</option>", html);
+            Assert.DoesNotContain("2028-01", html);
+            Assert.DoesNotContain("2026-11", html);
+            Assert.Contains("Review invoices", html);
+        }
+
+        [Fact]
+        public async Task TheReviewList_ShowsEveryStudentTicked_WithTheAmount_AndCreatesNothing()
+        {
+            var (app, _, admin) = await ConfirmedStudentAsync();
+            using var _app = app;
+
+            var html = await (await admin.GetAsync("/Admin/ReviewInvoices?month=2027-01")).Content.ReadAsStringAsync();
+
+            Assert.Contains("Review invoices: January 2027", html);
+            Assert.Contains("Test Student", html);
+            Assert.Matches("name=\"Rows\\[0\\]\\.Include\" value=\"true\" checked", html);
+            Assert.Contains("$", html);
+            Assert.Contains("Create and email the invoices", html);
+            await app.WithServicesAsync(async services =>
+                Assert.Equal(1, await services.GetRequiredService<LinguaFlowContext>().Payments.CountAsync()));
+            Assert.DoesNotContain(app.SentEmails.All, e => e.Subject.StartsWith("Invoice for"));
+        }
+
+        [Fact]
+        public async Task TheReviewList_RefusesAMonthOutsideTheList()
+        {
+            var (app, _, admin) = await ConfirmedStudentAsync();
+            using var _app = app;
+
+            var response = await admin.GetAsync("/Admin/ReviewInvoices?month=2029-01");
+
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        }
+
+        [Fact]
+        public async Task ANotInvoicedStudent_NeedsAReason_AndNothingIsCreatedWithoutIt()
+        {
+            var (app, _, admin) = await ConfirmedStudentAsync();
+            using var _app = app;
+            var id = await EnrollmentIdAsync(app);
+
+            var response = await PostRowsAsync(admin, "CreateInvoices", "2027-01", new Row(id, false, "2027-01", "2027-01", "   "));
+            var html = await response.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Contains("Write the reason Test Student is not invoiced", html);
+            Assert.Contains("is-invalid", html);
+            await app.WithServicesAsync(async services =>
+                Assert.Equal(1, await services.GetRequiredService<LinguaFlowContext>().Payments.CountAsync()));
+            Assert.DoesNotContain(app.SentEmails.All, e => e.Subject.StartsWith("Invoice for"));
+        }
+
+        [Fact]
+        public async Task ANotInvoicedStudent_IsLeftOut_AndTheReasonAppearsInTheMessage()
+        {
+            var (app, _, admin) = await ConfirmedStudentAsync();
+            using var _app = app;
+            var id = await EnrollmentIdAsync(app);
+
+            var response = await PostRowsAsync(admin, "CreateInvoices", "2027-01", new Row(id, false, "2027-01", "2027-01", "On holiday in January"));
+            var page = await (await admin.GetAsync("/Admin/Payments")).Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.Contains("Not invoiced by choice: Test Student (On holiday in January)", page);
+            Assert.Contains("On holiday in January", page);
+            await app.WithServicesAsync(async services =>
+                Assert.Equal(1, await services.GetRequiredService<LinguaFlowContext>().Payments.CountAsync()));
+            Assert.DoesNotContain(app.SentEmails.All, e => e.Subject.StartsWith("Invoice for"));
+        }
+
+        [Fact]
+        public async Task ACustomPeriod_CreatesOneInvoiceForSeveralMonths_AndTheStudentIsLeftOutOfTheMonthsInBetween()
+        {
+            var (app, _, admin) = await ConfirmedStudentAsync();
+            using var _app = app;
+            var id = await EnrollmentIdAsync(app);
+
+            var recalculated = await PostRowsAsync(admin, "RecalculateInvoices", "2027-01", new Row(id, true, "2027-01", "2027-03"));
+            var html = await recalculated.Content.ReadAsStringAsync();
+            await PostRowsAsync(admin, "CreateInvoices", "2027-01", new Row(id, true, "2027-01", "2027-03"));
+            await CreateInvoicesAsync(app, admin, "2027-02");
+
+            Assert.Equal(HttpStatusCode.OK, recalculated.StatusCode);
+            Assert.Contains("January to March 2027", html);
+            await app.WithServicesAsync(async services =>
+            {
+                var payments = await services.GetRequiredService<LinguaFlowContext>().Payments.AsNoTracking().OrderBy(p => p.Id).ToListAsync();
+                Assert.Equal(2, payments.Count);
+                Assert.Equal(new DateOnly(2027, 3, 31), payments[1].PeriodEnd);
+            });
+            var email = Assert.Single(app.SentEmails.All, e => e.Subject.StartsWith("Invoice for"));
+            Assert.StartsWith("Invoice for January to March 2027", email.Subject);
+            var review = await (await admin.GetAsync("/Admin/ReviewInvoices?month=2027-02")).Content.ReadAsStringAsync();
+            Assert.Contains("Already charged until March 2027.", review);
+        }
+
+        [Fact]
+        public async Task AMonthOrPeriodOutsideTheList_IsRefused()
+        {
+            var (app, _, admin) = await ConfirmedStudentAsync();
+            using var _app = app;
+            var id = await EnrollmentIdAsync(app);
+
+            await PostRowsAsync(admin, "CreateInvoices", "2029-06", new Row(id, true, "2029-06", "2029-06"));
+            await PostRowsAsync(admin, "CreateInvoices", "2027-01", new Row(id, true, "2027-01", "2029-06"));
+            await PostRowsAsync(admin, "CreateInvoices", "not-a-month", new Row(id, true, "x", "y"));
+
+            await app.WithServicesAsync(async services =>
+                Assert.Equal(1, await services.GetRequiredService<LinguaFlowContext>().Payments.CountAsync()));
         }
 
         [Fact]
@@ -73,7 +202,7 @@ namespace LinguaFlow.Tests
             var (app, _, admin) = await ConfirmedStudentAsync();
             using var _app = app;
 
-            var response = await CreateInvoicesAsync(admin, "2027-01");
+            var response = await CreateInvoicesAsync(app, admin, "2027-01");
 
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
             await app.WithServicesAsync(async services =>
@@ -100,25 +229,12 @@ namespace LinguaFlow.Tests
             var (app, _, admin) = await ConfirmedStudentAsync();
             using var _app = app;
 
-            await CreateInvoicesAsync(admin, "2027-01");
-            await CreateInvoicesAsync(admin, "2027-01");
+            await CreateInvoicesAsync(app, admin, "2027-01");
+            await CreateInvoicesAsync(app, admin, "2027-01");
 
             await app.WithServicesAsync(async services =>
                 Assert.Equal(2, await services.GetRequiredService<LinguaFlowContext>().Payments.CountAsync()));
             Assert.Single(app.SentEmails.All, e => e.To == StudentEmail && e.Subject.StartsWith("Invoice for January 2027"));
-        }
-
-        [Fact]
-        public async Task AMonthOutsideTheList_IsRefused()
-        {
-            var (app, _, admin) = await ConfirmedStudentAsync();
-            using var _app = app;
-
-            await CreateInvoicesAsync(admin, "2027-06");
-            await CreateInvoicesAsync(admin, "not-a-month");
-
-            await app.WithServicesAsync(async services =>
-                Assert.Equal(1, await services.GetRequiredService<LinguaFlowContext>().Payments.CountAsync()));
         }
 
         [Fact]
@@ -129,7 +245,11 @@ namespace LinguaFlow.Tests
 
             var response = await student.PostFormAsync("/Admin/CreateInvoices", new Dictionary<string, string>
             {
-                ["month"] = "2027-01"
+                ["Month"] = "2027-01",
+                ["Rows[0].EnrollmentId"] = "1",
+                ["Rows[0].Include"] = "true",
+                ["Rows[0].FromMonth"] = "2027-01",
+                ["Rows[0].ToMonth"] = "2027-01"
             }, await student.GetTokenAsync("/StudentPanel/MyCourses"));
 
             Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
@@ -143,7 +263,7 @@ namespace LinguaFlow.Tests
             var (app, student, admin) = await ConfirmedStudentAsync();
             using var _app = app;
             app.Gateway.IsConfigured = true;
-            await CreateInvoicesAsync(admin, "2027-01");
+            await CreateInvoicesAsync(app, admin, "2027-01");
             int invoiceId = 0;
             await app.WithServicesAsync(async services =>
                 invoiceId = (await services.GetRequiredService<LinguaFlowContext>().Payments.SingleAsync(p => p.PeriodEnd == new DateOnly(2027, 1, 31))).Id);
@@ -178,7 +298,7 @@ namespace LinguaFlow.Tests
         {
             var (app, _, admin) = await ConfirmedStudentAsync();
             using var _app = app;
-            await CreateInvoicesAsync(admin, "2027-01");
+            await CreateInvoicesAsync(app, admin, "2027-01");
             int invoiceId = 0;
             await app.WithServicesAsync(async services =>
                 invoiceId = (await services.GetRequiredService<LinguaFlowContext>().Payments.SingleAsync(p => p.PeriodEnd == new DateOnly(2027, 1, 31))).Id);

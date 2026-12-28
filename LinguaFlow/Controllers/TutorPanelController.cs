@@ -80,7 +80,7 @@ namespace LinguaFlowUI.Controllers
                 {
                     StudentName = f.Enrollment.Student.FirstName + " " + f.Enrollment.Student.LastName,
                     CourseTitle = f.Enrollment.Course.Title,
-                    Period = f.Payment.PeriodEnd?.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty,
+                    Period = BillingCalendar.PeriodLabel(f.Payment),
                     FeeAmount = f.FeeAmount,
                     Status = f.Status,
                     CreatedAt = f.CreatedAt,

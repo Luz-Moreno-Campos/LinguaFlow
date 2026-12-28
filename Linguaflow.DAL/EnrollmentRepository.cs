@@ -52,6 +52,7 @@ namespace Linguaflow.DAL
         {
             return _context.Enrollments
                 .Include(e => e.Course)
+                .Include(e => e.Student)
                 .Include(e => e.Lessons)
                 .Include(e => e.Payments)
                 .Where(e => e.Status == EnrollmentStatus.Confirmed || e.Status == EnrollmentStatus.Active)

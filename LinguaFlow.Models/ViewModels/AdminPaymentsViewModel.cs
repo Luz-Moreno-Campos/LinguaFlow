@@ -9,6 +9,54 @@ namespace LinguaFlow.Models.ViewModels
         public List<InvoiceMonthOption> InvoiceMonths { get; set; } = new();
     }
 
+    /// <summary>The review list: one row for every confirmed enrollment, to tick, set the period of and invoice.</summary>
+    public class InvoiceReviewViewModel
+    {
+        /// <summary>The month chosen on the Payments page, "2027-01".</summary>
+        public string Month { get; set; } = string.Empty;
+        public string MonthLabel { get; set; } = string.Empty;
+
+        /// <summary>The months a period can start or end in.</summary>
+        public List<InvoiceMonthOption> Months { get; set; } = new();
+        public List<InvoiceReviewRowViewModel> Rows { get; set; } = new();
+        public List<string> Errors { get; set; } = new();
+    }
+
+    public class InvoiceReviewRowViewModel
+    {
+        public int EnrollmentId { get; set; }
+        public string Student { get; set; } = string.Empty;
+        public string Course { get; set; } = string.Empty;
+        public bool Include { get; set; }
+        public string FromMonth { get; set; } = string.Empty;
+        public string ToMonth { get; set; } = string.Empty;
+        public string Reason { get; set; } = string.Empty;
+        public bool ReasonMissing { get; set; }
+
+        /// <summary>Why this enrollment cannot be invoiced; empty when it can.</summary>
+        public string Problem { get; set; } = string.Empty;
+        public string PeriodText { get; set; } = string.Empty;
+        public int Classes { get; set; }
+        public decimal Hours { get; set; }
+        public decimal Total { get; set; }
+    }
+
+    /// <summary>What the review form posts back.</summary>
+    public class InvoiceReviewForm
+    {
+        public string Month { get; set; } = string.Empty;
+        public List<InvoiceRowForm> Rows { get; set; } = new();
+    }
+
+    public class InvoiceRowForm
+    {
+        public int EnrollmentId { get; set; }
+        public bool Include { get; set; }
+        public string FromMonth { get; set; } = string.Empty;
+        public string ToMonth { get; set; } = string.Empty;
+        public string? Reason { get; set; }
+    }
+
     /// <summary>A month in the "Create invoices" list: Value is "2027-01", Label is "January 2027".</summary>
     public record InvoiceMonthOption(string Value, string Label, bool Selected);
 

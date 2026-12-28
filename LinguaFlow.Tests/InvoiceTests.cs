@@ -201,5 +201,135 @@ namespace LinguaFlow.Tests
             Assert.Equal(NotificationService.ReferenceFor(after.Id), first);
             Assert.Equal(first + "-202701", invoice);
         }
+
+        private static InvoiceRequest Request(Enrollment e, int fromMonth, int toMonth, int year = 2027)
+            => new(e.Id, new DateOnly(year, fromMonth, 1), new DateOnly(year, toMonth, 1));
+
+        [Fact]
+        public void AStudentPayingAhead_GetsOneInvoiceForSeveralMonths_WithTheClassesOfAllOfThem()
+        {
+            using var db = new TestDatabase();
+            var enrollment = ConfirmedEnrollment(db, Lesson(DayOfWeek.Monday));
+
+            // January to March 2027: Mondays 4, 11, 18, 25, then 1, 8, 15, 22, then 1, 8, 15, 22, 29 = 13 hours at $200.
+            var run = db.Invoices.Create(new[] { Request(enrollment, 1, 3) });
+
+            Assert.Equal(1, run.Created);
+            var invoice = db.Context.Payments.AsNoTracking().Single(p => p.Id == run.PaymentIds[0]);
+            Assert.Equal((new DateOnly(2027, 1, 4), new DateOnly(2027, 3, 31)), (invoice.PeriodStart!.Value, invoice.PeriodEnd!.Value));
+            Assert.Equal(13m, invoice.Hours);
+            Assert.Equal((2600m, 130m, 182m, 2912m), (invoice.Subtotal, invoice.GstAmount, invoice.RstAmount, invoice.Amount));
+            Assert.Equal(1560m, db.Context.TutorFees.AsNoTracking().Single(f => f.PaymentId == invoice.Id).FeeAmount);
+            Assert.Equal("January to March 2027", BillingCalendar.PeriodLabel(invoice));
+        }
+
+        [Fact]
+        public void TheMonthsAStudentAlreadyPaidAhead_AreLeftOutOfTheNormalMonthlyRuns()
+        {
+            using var db = new TestDatabase();
+            var enrollment = ConfirmedEnrollment(db, Lesson(DayOfWeek.Monday));
+            db.Invoices.Create(new[] { Request(enrollment, 1, 3) });
+
+            var january = db.Invoices.CreateForMonth(2027, 1);
+            var february = db.Invoices.CreateForMonth(2027, 2);
+            var march = db.Invoices.CreateForMonth(2027, 3);
+            var april = db.Invoices.CreateForMonth(2027, 4);
+
+            Assert.Equal((0, 1), (january.Created, january.AlreadyInvoiced));
+            Assert.Equal((0, 1), (february.Created, february.AlreadyInvoiced));
+            Assert.Equal((0, 1), (march.Created, march.AlreadyInvoiced));
+            Assert.Equal(1, april.Created);
+            Assert.Equal(3, db.Enrollments.GetById(enrollment.Id).Payments.Count);
+        }
+
+        [Fact]
+        public void TheReviewSaysUntilWhichMonthAStudentHasPaid()
+        {
+            using var db = new TestDatabase();
+            var enrollment = ConfirmedEnrollment(db, Lesson(DayOfWeek.Monday));
+            db.Invoices.Create(new[] { Request(enrollment, 1, 3) });
+
+            var line = Assert.Single(db.Invoices.Preview(new[] { Request(enrollment, 2, 2) }));
+
+            Assert.Equal(InvoiceProblem.AlreadyCharged, line.Problem);
+            Assert.Equal("Already charged until March 2027.", line.ProblemText);
+        }
+
+        [Fact]
+        public void APeriodThatOnlyPartlyOverlapsAnEarlierInvoice_IsNotCharged()
+        {
+            using var db = new TestDatabase();
+            var enrollment = ConfirmedEnrollment(db, Lesson(DayOfWeek.Monday));
+            db.Invoices.CreateForMonth(2027, 2);
+
+            var run = db.Invoices.Create(new[] { Request(enrollment, 1, 3) });
+
+            Assert.Equal((0, 1), (run.Created, run.AlreadyInvoiced));
+            Assert.Equal(2, db.Enrollments.GetById(enrollment.Id).Payments.Count);
+        }
+
+        [Fact]
+        public void APeriodThatEndsBeforeItStarts_IsNotCharged()
+        {
+            using var db = new TestDatabase();
+            var enrollment = ConfirmedEnrollment(db, Lesson(DayOfWeek.Monday));
+
+            var line = Assert.Single(db.Invoices.Preview(new[] { Request(enrollment, 3, 1) }));
+
+            Assert.Equal(InvoiceProblem.NotBillable, line.Problem);
+            Assert.Equal(0, db.Invoices.Create(new[] { Request(enrollment, 3, 1) }).Created);
+        }
+
+        [Fact]
+        public void LookingAtTheList_CreatesNothing()
+        {
+            using var db = new TestDatabase();
+            var enrollment = ConfirmedEnrollment(db, Lesson(DayOfWeek.Monday));
+
+            var line = Assert.Single(db.Invoices.Preview(new[] { Request(enrollment, 1, 1) }));
+
+            Assert.Equal((4, 4m, 896m), (line.Classes, line.Hours, line.Total));
+            Assert.Equal("Ana Lopez", line.StudentName);
+            Assert.Single(db.Context.Payments.AsNoTracking());
+        }
+
+        [Fact]
+        public void OnlyTheRequestedEnrollments_AreInvoiced()
+        {
+            using var db = new TestDatabase();
+            var ana = ConfirmedEnrollment(db, Lesson(DayOfWeek.Monday));
+            var ben = db.Enrollments.Enroll(db.Ben.Id, db.Travel.Id, db.Julien.Id, new[] { Lesson(DayOfWeek.Tuesday, 9, 120) });
+            db.Payments.MarkAsPaid(db.Enrollments.GetById(ben.Enrollment!.Id).FirstPayment!.Id, "E-transfer");
+
+            var run = db.Invoices.Create(new[] { Request(ana, 1, 1) });
+
+            Assert.Equal(1, run.Created);
+            Assert.Single(db.Enrollments.GetById(ben.Enrollment!.Id).Payments);
+            Assert.Equal(2, db.Enrollments.GetById(ana.Id).Payments.Count);
+        }
+
+        [Fact]
+        public void ARequestForAnEnrollmentThatIsNotConfirmed_IsIgnored()
+        {
+            using var db = new TestDatabase();
+            var pending = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, new[] { Lesson(DayOfWeek.Monday) }).Enrollment!;
+
+            var run = db.Invoices.Create(new[] { Request(pending, 1, 1) });
+
+            Assert.Equal(0, run.Created);
+            Assert.Empty(db.Invoices.Preview(new[] { Request(pending, 1, 1) }));
+        }
+
+        [Theory]
+        [InlineData(2027, 1, 1, "January 2027")]
+        [InlineData(2027, 1, 3, "January to March 2027")]
+        [InlineData(2026, 11, 2027, "November 2026 to January 2027")]
+        public void ThePeriodText_NamesTheMonths(int year, int firstMonth, int third, string expected)
+        {
+            var start = new DateOnly(year, firstMonth, 4);
+            var end = third > 100 ? new DateOnly(third, 1, 31) : new DateOnly(year, third, 28);
+
+            Assert.Equal(expected, BillingCalendar.PeriodLabel(start, end));
+        }
     }
 }

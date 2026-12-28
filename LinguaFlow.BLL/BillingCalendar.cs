@@ -1,3 +1,4 @@
+using System.Globalization;
 using LinguaFlow.Models;
 
 namespace LinguaFlow.BLL
@@ -22,6 +23,21 @@ namespace LinguaFlow.BLL
     /// </summary>
     public static class BillingCalendar
     {
+        /// <summary>"January 2027", "January to March 2027" or "November 2026 to January 2027".</summary>
+        public static string PeriodLabel(DateOnly start, DateOnly end)
+        {
+            var c = CultureInfo.InvariantCulture;
+            if (start.Year == end.Year && start.Month == end.Month) return end.ToString("MMMM yyyy", c);
+            if (start.Year == end.Year) return start.ToString("MMMM", c) + " to " + end.ToString("MMMM yyyy", c);
+            return start.ToString("MMMM yyyy", c) + " to " + end.ToString("MMMM yyyy", c);
+        }
+
+        /// <summary>The period of a payment as text; payments made before periods existed give the fallback.</summary>
+        public static string PeriodLabel(Payment payment, string fallback = "")
+            => payment.PeriodStart != null && payment.PeriodEnd != null
+                ? PeriodLabel(payment.PeriodStart.Value, payment.PeriodEnd.Value)
+                : fallback;
+
         /// <summary>The Monday after the given date (a Monday gives the Monday a week later).</summary>
         public static DateOnly FirstDayOfNextWeek(DateOnly date)
         {

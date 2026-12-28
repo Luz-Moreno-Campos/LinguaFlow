@@ -47,7 +47,7 @@ namespace LinguaFlowUI.Controllers
                 Payments = e.Payments.OrderBy(p => p.Id).Select(p => new StudentPaymentViewModel
                 {
                     PaymentId = p.Id,
-                    Label = p.PeriodEnd?.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "Payment",
+                    Label = BillingCalendar.PeriodLabel(p, "Payment"),
                     Amount = p.Amount,
                     Received = p.Status == PaymentStatus.Paid,
                     CanPayByCard = _gateway.IsConfigured

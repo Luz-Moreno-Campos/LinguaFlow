@@ -46,7 +46,7 @@ namespace LinguaFlowUI.Controllers
                     Id = p.Id,
                     StudentName = p.Enrollment.Student.FirstName + " " + p.Enrollment.Student.LastName,
                     CourseTitle = p.Enrollment.Course.Title,
-                    Period = PeriodLabel(p.PeriodEnd),
+                    Period = BillingCalendar.PeriodLabel(p),
                     EnrollmentStatus = p.Enrollment.Status,
                     Amount = p.Amount,
                     Status = p.Status,
@@ -60,7 +60,7 @@ namespace LinguaFlowUI.Controllers
                     TutorName = f.Tutor.FirstName + " " + f.Tutor.LastName,
                     StudentName = f.Enrollment.Student.FirstName + " " + f.Enrollment.Student.LastName,
                     CourseTitle = f.Enrollment.Course.Title,
-                    Period = PeriodLabel(f.Payment.PeriodEnd),
+                    Period = BillingCalendar.PeriodLabel(f.Payment),
                     Amount = f.FeeAmount,
                     Status = f.Status,
                     CreatedAt = f.CreatedAt,
@@ -73,12 +73,11 @@ namespace LinguaFlowUI.Controllers
         }
 
         /// <summary>
-        /// Creates the invoices of one month for every confirmed enrollment and emails them to the students.
-        /// The month comes from the list on the page ("2027-01").
+        /// The review list for one month ("2027-01"): every confirmed enrollment with a tick box, the period it would be
+        /// charged for (the month by default) and the amount. Nothing is created here.
         /// </summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateInvoices(string month)
+        [HttpGet]
+        public IActionResult ReviewInvoices(string month)
         {
             if (!InvoiceMonthOptions().Any(m => m.Value == month))
             {
@@ -86,15 +85,65 @@ namespace LinguaFlowUI.Controllers
                 return RedirectToAction(nameof(Payments));
             }
 
-            var year = int.Parse(month.AsSpan(0, 4));
-            var number = int.Parse(month.AsSpan(5, 2));
-            var label = new DateOnly(year, number, 1).ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+            var requests = _invoiceService.DefaultRequests(int.Parse(month.AsSpan(0, 4)), int.Parse(month.AsSpan(5, 2)));
+            var form = new InvoiceReviewForm
+            {
+                Month = month,
+                Rows = requests.Select(r => new InvoiceRowForm
+                {
+                    EnrollmentId = r.EnrollmentId,
+                    Include = true,
+                    FromMonth = month,
+                    ToMonth = month
+                }).ToList()
+            };
 
-            var run = _invoiceService.CreateForMonth(year, number);
+            return View(nameof(ReviewInvoices), BuildReview(form, new List<string>(), checkReasons: false, out _));
+        }
+
+        /// <summary>Shows the list again with the amounts worked out for the periods that were picked.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult RecalculateInvoices(InvoiceReviewForm form)
+        {
+            var errors = new List<string>();
+            if (!IsValid(form, errors))
+            {
+                TempData["ErrorMessage"] = errors.First();
+                return RedirectToAction(nameof(Payments));
+            }
+
+            return View(nameof(ReviewInvoices), BuildReview(form, new List<string>(), checkReasons: false, out _));
+        }
+
+        /// <summary>
+        /// Creates the invoices of every ticked row and emails them to the students. A row that was unticked needs a
+        /// reason; the reasons appear in the confirmation message.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateInvoices(InvoiceReviewForm form)
+        {
+            var errors = new List<string>();
+            if (!IsValid(form, errors))
+            {
+                TempData["ErrorMessage"] = errors.First();
+                return RedirectToAction(nameof(Payments));
+            }
+
+            var review = BuildReview(form, errors, checkReasons: true, out var requests);
+
+            if (errors.Count > 0)
+            {
+                review.Errors = errors;
+                return View(nameof(ReviewInvoices), review);
+            }
+
+            var run = _invoiceService.Create(requests);
 
             if (run.CreatedByAnotherRequest)
             {
-                TempData["ErrorMessage"] = $"The invoices for {label} were just created by another request. Reload the page to see them.";
+                TempData["ErrorMessage"] = "These invoices were just created by another request. Reload the page to see them.";
                 return RedirectToAction(nameof(Payments));
             }
 
@@ -103,15 +152,23 @@ namespace LinguaFlowUI.Controllers
                 await _notifications.SendInvoiceAsync(paymentId);
             }
 
-            var skipped = new List<string>();
-            if (run.AlreadyInvoiced > 0) skipped.Add($"{run.AlreadyInvoiced} already charged for that month");
-            if (run.NoClasses > 0) skipped.Add($"{run.NoClasses} with no class that month");
-            if (run.NoLessons > 0) skipped.Add($"{run.NoLessons} made before lessons existed");
-
             var text = run.Created == 0
-                ? $"No invoices were created for {label}."
-                : $"{run.Created} invoice(s) created for {label} and emailed to the students.";
+                ? "No invoices were created."
+                : $"{run.Created} invoice(s) created and emailed to the students.";
 
+            var excluded = review.Rows
+                .Where(r => !r.Include && r.Problem.Length == 0)
+                .Select(r => $"{r.Student} ({r.Reason.Trim()})")
+                .ToList();
+            if (excluded.Count > 0)
+            {
+                text += " Not invoiced by choice: " + string.Join("; ", excluded) + ".";
+            }
+
+            var skipped = new List<string>();
+            if (run.AlreadyInvoiced > 0) skipped.Add($"{run.AlreadyInvoiced} already charged for that period");
+            if (run.NoClasses > 0) skipped.Add($"{run.NoClasses} with no class in that period");
+            if (run.NoLessons > 0) skipped.Add($"{run.NoLessons} made before lessons existed");
             if (skipped.Count > 0)
             {
                 text += " Skipped: " + string.Join(", ", skipped) + ".";
@@ -122,13 +179,91 @@ namespace LinguaFlowUI.Controllers
             return RedirectToAction(nameof(Payments));
         }
 
-        /// <summary>This month and the next two (Winnipeg time), the next month first selected.</summary>
+        private bool IsValid(InvoiceReviewForm form, List<string> errors)
+        {
+            var allowed = InvoiceMonthOptions().Select(m => m.Value).ToHashSet();
+
+            if (!allowed.Contains(form.Month)
+                || form.Rows.Any(r => !allowed.Contains(r.FromMonth) || !allowed.Contains(r.ToMonth)))
+            {
+                errors.Add("Choose months from the list.");
+                return false;
+            }
+
+            return true;
+        }
+
+        private InvoiceReviewViewModel BuildReview(InvoiceReviewForm form, List<string> errors, bool checkReasons, out List<InvoiceRequest> requests)
+        {
+            var requestList = form.Rows
+                .DistinctBy(r => r.EnrollmentId)
+                .Select(r => new InvoiceRequest(r.EnrollmentId, ParseMonth(r.FromMonth), ParseMonth(r.ToMonth)))
+                .ToList();
+            var lines = _invoiceService.Preview(requestList);
+            var byEnrollment = form.Rows.GroupBy(r => r.EnrollmentId).ToDictionary(g => g.Key, g => g.First());
+
+            var rows = new List<InvoiceReviewRowViewModel>();
+            foreach (var line in lines)
+            {
+                var posted = byEnrollment[line.EnrollmentId];
+                var canInvoice = line.Problem == null;
+                var include = canInvoice && posted.Include;
+                var reason = posted.Reason ?? string.Empty;
+                var missing = checkReasons && canInvoice && !include && string.IsNullOrWhiteSpace(reason);
+
+                if (missing)
+                {
+                    errors.Add($"Write the reason {line.StudentName} is not invoiced.");
+                }
+
+                if (reason.Length > 200)
+                {
+                    errors.Add($"The reason for {line.StudentName} is longer than 200 characters.");
+                }
+
+                rows.Add(new InvoiceReviewRowViewModel
+                {
+                    EnrollmentId = line.EnrollmentId,
+                    Student = line.StudentName,
+                    Course = line.CourseTitle,
+                    Include = include,
+                    FromMonth = posted.FromMonth,
+                    ToMonth = posted.ToMonth,
+                    Reason = reason,
+                    ReasonMissing = missing,
+                    Problem = line.ProblemText ?? string.Empty,
+                    PeriodText = line.PeriodText,
+                    Classes = line.Classes,
+                    Hours = line.Hours,
+                    Total = line.Total
+                });
+            }
+
+            // Only the ticked rows that can be invoiced are created.
+            requests = requestList
+                .Where(r => rows.Any(row => row.EnrollmentId == r.EnrollmentId && row.Include))
+                .ToList();
+
+            return new InvoiceReviewViewModel
+            {
+                Month = form.Month,
+                MonthLabel = ParseMonth(form.Month).ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture),
+                Months = InvoiceMonthOptions(),
+                Rows = rows,
+                Errors = errors
+            };
+        }
+
+        private static DateOnly ParseMonth(string value)
+            => new(int.Parse(value.AsSpan(0, 4)), int.Parse(value.AsSpan(5, 2)), 1);
+
+        /// <summary>This month and the next twelve (Winnipeg time), the next month first selected.</summary>
         private List<InvoiceMonthOption> InvoiceMonthOptions()
         {
             var today = WinnipegTime.DateOf(_clock.GetUtcNow());
             var first = new DateOnly(today.Year, today.Month, 1);
 
-            return Enumerable.Range(0, 3)
+            return Enumerable.Range(0, 13)
                 .Select(i => first.AddMonths(i))
                 .Select(d => new InvoiceMonthOption(
                     d.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture),
@@ -136,9 +271,6 @@ namespace LinguaFlowUI.Controllers
                     Selected: d == first.AddMonths(1)))
                 .ToList();
         }
-
-        private static string PeriodLabel(DateOnly? periodEnd)
-            => periodEnd?.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
 
         [HttpPost]
         [ValidateAntiForgeryToken]

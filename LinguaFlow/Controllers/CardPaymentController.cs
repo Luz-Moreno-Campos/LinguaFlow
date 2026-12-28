@@ -53,7 +53,7 @@ namespace LinguaFlowUI.Controllers
             }
 
             var back = Url.Action("MyCourses", "StudentPanel", null, Request.Scheme)!;
-            var period = payment.PeriodEnd?.ToString(" - MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+            var period = payment.PeriodEnd == null ? string.Empty : " - " + BillingCalendar.PeriodLabel(payment);
 
             var url = await _gateway.CreateCheckoutAsync(new CardCheckout(
                 payment.Id,
