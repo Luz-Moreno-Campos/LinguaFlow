@@ -49,7 +49,7 @@ namespace LinguaFlow.Tests
         public void Delete_StudentWithEnrollments_ThrowsAndKeepsTheStudent()
         {
             using var db = new TestDatabase();
-            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
+            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
             Assert.Throws<InvalidOperationException>(() => db.Students.DeleteStudent(db.Ana.Id));
             Assert.NotNull(db.Students.GetStudentById(db.Ana.Id));
@@ -69,7 +69,7 @@ namespace LinguaFlow.Tests
         public void GetStudents_FiltersByNameAndByLanguageOfTheirTutors()
         {
             using var db = new TestDatabase();
-            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
+            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
             db.Context.ChangeTracker.Clear();
 
             Assert.Single(db.Students.GetStudents("Ana", null));
@@ -82,7 +82,7 @@ namespace LinguaFlow.Tests
         public void GetStudentWithDetails_IncludesCourseTutorAndLanguage()
         {
             using var db = new TestDatabase();
-            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
+            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
             db.Context.ChangeTracker.Clear();
 
             var student = db.Students.GetStudentWithDetails(db.Ana.Id)!;
@@ -126,7 +126,7 @@ namespace LinguaFlow.Tests
         public void Delete_TutorWithEnrollments_ThrowsAndKeepsTheTutor()
         {
             using var db = new TestDatabase();
-            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
+            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
             Assert.Throws<InvalidOperationException>(() => db.Tutors.DeleteTutor(db.Claire.Id));
             Assert.NotNull(db.Tutors.GetById(db.Claire.Id));

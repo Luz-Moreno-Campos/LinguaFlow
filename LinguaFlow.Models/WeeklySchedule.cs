@@ -11,6 +11,9 @@ namespace LinguaFlow.Models
 
         public const int MinutesPerDay = 24 * 60;
 
+        /// <summary>The lengths a lesson can have, in minutes: 1, 1.5 or 2 hours.</summary>
+        public static readonly int[] LessonDurations = { 60, 90, 120 };
+
         public const string TimeZoneNote = "All times are Winnipeg time.";
 
         /// <summary>The week as the app shows it: Monday first.</summary>
@@ -84,6 +87,17 @@ namespace LinguaFlow.Models
                 ? parts[0]
                 : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1];
         }
+
+        /// <summary>60 becomes "1 hour", 90 "1.5 hours", 120 "2 hours".</summary>
+        public static string FormatDuration(int minutes)
+        {
+            var hours = minutes / 60m;
+            return hours == 1m ? "1 hour" : $"{hours:0.#} hours";
+        }
+
+        /// <summary>For example "Mondays, 10:00 am to 11:30 am (1.5 hours)".</summary>
+        public static string FormatLesson(DayOfWeek day, int startMinute, int durationMinutes)
+            => $"{day}s, {FormatTime(startMinute)} to {FormatTime(startMinute + durationMinutes)} ({FormatDuration(durationMinutes)})";
 
         public static string FormatBlock(DayOfWeek day, int startMinute, int endMinute)
             => $"{day} {FormatTime(startMinute)} to {FormatTime(endMinute)}";

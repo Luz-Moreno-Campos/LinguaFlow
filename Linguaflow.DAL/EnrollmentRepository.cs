@@ -1,3 +1,4 @@
+using System.Data;
 using LinguaFlow.Models;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -40,6 +41,7 @@ namespace Linguaflow.DAL
                 .Include(e => e.Course)
                 .Include(e => e.Tutor)
                 .Include(e => e.Payment)
+                .Include(e => e.Lessons)
                 .Where(e => e.StudentId == studentId)
                 .ToList();
         }
@@ -51,6 +53,7 @@ namespace Linguaflow.DAL
                 .Include(e => e.Student)
                 .Include(e => e.Course)
                 .Include(e => e.Tutor)
+                .Include(e => e.Lessons)
                 .Where(e => e.TutorId == tutorId)
                 .OrderByDescending(e => e.EnrollmentDate)
                 .ToList();
@@ -63,6 +66,27 @@ namespace Linguaflow.DAL
         }
 
 
+        /// <summary>The weekly lessons of a tutor that are taken: every lesson of an enrollment that is not cancelled.</summary>
+        public List<EnrollmentLesson> GetBookedLessons(int tutorId)
+        {
+            return _context.EnrollmentLessons
+                .AsNoTracking()
+                .Where(l => l.Enrollment.TutorId == tutorId && l.Enrollment.Status != EnrollmentStatus.Cancelled)
+                .ToList();
+        }
+
+        /// <summary>
+        /// Runs the work (checking that the times are free and saving the enrollment) as one serializable transaction,
+        /// so two students booking the same time at the same moment cannot both succeed.
+        /// </summary>
+        public T InSerializableTransaction<T>(Func<T> work)
+        {
+            using var transaction = _context.Database.BeginTransaction(IsolationLevel.Serializable);
+            var result = work();
+            transaction.Commit();
+            return result;
+        }
+
         public Enrollment GetById(int id)
         {
             return _context.Enrollments
@@ -72,6 +96,7 @@ namespace Linguaflow.DAL
                 .Include(e => e.Payment)
                 .Include(e => e.TutorFee) 
                 .Include(e => e.StatusChanges)
+                .Include(e => e.Lessons)
                 .FirstOrDefault(e => e.Id == id);
         }
 

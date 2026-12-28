@@ -11,7 +11,7 @@ namespace LinguaFlow.Tests
         {
             using var db = new TestDatabase();
 
-            var result = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
+            var result = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
             Assert.True(result.Succeeded);
 
@@ -31,7 +31,7 @@ namespace LinguaFlow.Tests
         {
             using var db = new TestDatabase();
 
-            var result = db.Enrollments.Enroll(db.Ana.Id, db.Travel.Id, db.Claire.Id);
+            var result = db.Enrollments.Enroll(db.Ana.Id, db.Travel.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
             // 100.55 x 0.60 = 60.33 (the fee is a share of the price before tax)
             var saved = db.Enrollments.GetById(result.Enrollment!.Id);
@@ -44,7 +44,7 @@ namespace LinguaFlow.Tests
             using var db = new TestDatabase();
             var before = DateTime.UtcNow.AddMinutes(-1);
 
-            var result = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
+            var result = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
             Assert.InRange(result.Enrollment!.EnrollmentDate, before, DateTime.UtcNow.AddMinutes(1));
         }
@@ -54,7 +54,7 @@ namespace LinguaFlow.Tests
         {
             using var db = new TestDatabase();
 
-            var result = db.Enrollments.Enroll(db.Ana.Id, 9999, db.Claire.Id);
+            var result = db.Enrollments.Enroll(db.Ana.Id, 9999, db.Claire.Id, db.Lessons(db.Claire.Id));
 
             Assert.Equal(EnrollmentError.CourseNotFound, result.Error);
             Assert.Empty(db.Enrollments.GetAll());
@@ -65,7 +65,7 @@ namespace LinguaFlow.Tests
         {
             using var db = new TestDatabase();
 
-            var result = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, 9999);
+            var result = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, 9999, new List<LessonInput>());
 
             Assert.Equal(EnrollmentError.TutorNotFound, result.Error);
             Assert.Empty(db.Enrollments.GetAll());
@@ -75,9 +75,9 @@ namespace LinguaFlow.Tests
         public void Enroll_SameCourseAndTutorTwice_ReturnsAlreadyEnrolled()
         {
             using var db = new TestDatabase();
-            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
+            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
-            var second = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
+            var second = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
             Assert.Equal(EnrollmentError.AlreadyEnrolled, second.Error);
             Assert.Single(db.Enrollments.GetAll());
@@ -87,9 +87,9 @@ namespace LinguaFlow.Tests
         public void Enroll_SameCourseWithAnotherTutor_IsAllowed()
         {
             using var db = new TestDatabase();
-            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
+            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
-            var second = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Julien.Id);
+            var second = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Julien.Id, db.Lessons(db.Julien.Id));
 
             Assert.True(second.Succeeded);
             Assert.Equal(2, db.Enrollments.GetAll().Count);
@@ -99,9 +99,9 @@ namespace LinguaFlow.Tests
         public void Enroll_AnotherStudentInTheSameCourseAndTutor_IsAllowed()
         {
             using var db = new TestDatabase();
-            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
+            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
-            var second = db.Enrollments.Enroll(db.Ben.Id, db.Business.Id, db.Claire.Id);
+            var second = db.Enrollments.Enroll(db.Ben.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
             Assert.True(second.Succeeded);
         }
@@ -110,10 +110,10 @@ namespace LinguaFlow.Tests
         public void Enroll_AfterCancelling_CreatesANewEnrollment()
         {
             using var db = new TestDatabase();
-            var first = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
+            var first = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
             db.Enrollments.CancelByStudent(db.Ana.Id, first.Enrollment!.Id);
 
-            var again = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
+            var again = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
             Assert.True(again.Succeeded);
             Assert.Equal(2, db.Enrollments.GetAll().Count);
@@ -124,7 +124,7 @@ namespace LinguaFlow.Tests
         public void Database_RefusesTwoActiveEnrollmentsEvenIfTheServiceIsBypassed()
         {
             using var db = new TestDatabase();
-            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
+            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
             db.Context.Enrollments.Add(new Enrollment
             {
@@ -141,7 +141,7 @@ namespace LinguaFlow.Tests
         public void CancelByStudent_StudentCancelsOwnPendingEnrollment()
         {
             using var db = new TestDatabase();
-            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
 
             var outcome = db.Enrollments.CancelByStudent(db.Ana.Id, enrollment.Id);
 
@@ -153,7 +153,7 @@ namespace LinguaFlow.Tests
         public void CancelByStudent_AnotherStudentsEnrollment_IsNotFoundAndUnchanged()
         {
             using var db = new TestDatabase();
-            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
 
             var outcome = db.Enrollments.CancelByStudent(db.Ben.Id, enrollment.Id);
 
@@ -173,7 +173,7 @@ namespace LinguaFlow.Tests
         public void CancelByStudent_AlreadyConfirmed_IsNotPending()
         {
             using var db = new TestDatabase();
-            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
             db.Payments.MarkAsPaid(enrollment.Payment.Id, "E-transfer");
 
             // The admin recorded the payment, so the enrollment is confirmed and the student cannot cancel it here.
@@ -187,7 +187,7 @@ namespace LinguaFlow.Tests
         public void CancelByStudent_OldPendingTextWithASpace_IsStillPending()
         {
             using var db = new TestDatabase();
-            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
             db.Context.Enrollments.Find(enrollment.Id)!.Status = "Pending Confirmation";
             db.Context.SaveChanges();
 
@@ -203,7 +203,7 @@ namespace LinguaFlow.Tests
         public void ChangeStatusByAdmin_AcceptsEveryValidStatus_AndLogsIt(string status)
         {
             using var db = new TestDatabase();
-            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
 
             var outcome = db.Enrollments.ChangeStatusByAdmin(enrollment.Id, status, "  Student paid in person  ", "admin@linguaflow.com");
 
@@ -225,7 +225,7 @@ namespace LinguaFlow.Tests
         public void ChangeStatusByAdmin_WithoutAReason_ChangesNothingAndLogsNothing(string? reason)
         {
             using var db = new TestDatabase();
-            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
 
             var outcome = db.Enrollments.ChangeStatusByAdmin(enrollment.Id, EnrollmentStatus.Confirmed, reason, "admin@linguaflow.com");
 
@@ -239,7 +239,7 @@ namespace LinguaFlow.Tests
         public void ChangeStatusByAdmin_ATooLongReason_IsRefused()
         {
             using var db = new TestDatabase();
-            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
 
             var outcome = db.Enrollments.ChangeStatusByAdmin(
                 enrollment.Id, EnrollmentStatus.Confirmed, new string('x', EnrollmentService.MaxReasonLength + 1), "a@b.com");
@@ -254,7 +254,7 @@ namespace LinguaFlow.Tests
         public void ChangeStatusByAdmin_RejectsInvalidStatusesAndKeepsTheOldOne(string status)
         {
             using var db = new TestDatabase();
-            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
 
             Assert.Equal(StatusChangeOutcome.InvalidStatus, db.Enrollments.ChangeStatusByAdmin(enrollment.Id, status, "why", "a@b.com"));
             var saved = db.Enrollments.GetById(enrollment.Id);
@@ -266,7 +266,7 @@ namespace LinguaFlow.Tests
         public void ChangeStatusByAdmin_SameStatus_IsUnchangedAndNotLogged()
         {
             using var db = new TestDatabase();
-            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
 
             var outcome = db.Enrollments.ChangeStatusByAdmin(enrollment.Id, EnrollmentStatus.PendingConfirmation, "why", "a@b.com");
 
@@ -287,7 +287,7 @@ namespace LinguaFlow.Tests
         public void ChangeStatusByAdmin_KeepsTheWholeHistoryInOrder()
         {
             using var db = new TestDatabase();
-            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
 
             db.Enrollments.ChangeStatusByAdmin(enrollment.Id, EnrollmentStatus.Confirmed, "paid in person", "a@b.com");
             db.Enrollments.ChangeStatusByAdmin(enrollment.Id, EnrollmentStatus.Cancelled, "student moved away", "c@d.com");
@@ -302,8 +302,8 @@ namespace LinguaFlow.Tests
         public void GetByStudentId_ReturnsOnlyThatStudentsEnrollments()
         {
             using var db = new TestDatabase();
-            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
-            db.Enrollments.Enroll(db.Ben.Id, db.Travel.Id, db.Julien.Id);
+            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
+            db.Enrollments.Enroll(db.Ben.Id, db.Travel.Id, db.Julien.Id, db.Lessons(db.Julien.Id));
 
             var anas = db.Enrollments.GetByStudentId(db.Ana.Id);
 
@@ -315,8 +315,8 @@ namespace LinguaFlow.Tests
         public void Search_ByStudentAndByTutor_FindsTheRightEnrollments()
         {
             using var db = new TestDatabase();
-            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
-            db.Enrollments.Enroll(db.Ben.Id, db.Travel.Id, db.Julien.Id);
+            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
+            db.Enrollments.Enroll(db.Ben.Id, db.Travel.Id, db.Julien.Id, db.Lessons(db.Julien.Id));
 
             Assert.Single(db.Enrollments.SearchByStudent("Ana"));
             Assert.Single(db.Enrollments.SearchByTutor("Julien"));
@@ -328,8 +328,8 @@ namespace LinguaFlow.Tests
         public void AdminMetrics_CountEverythingAndSumPaymentsAndFees()
         {
             using var db = new TestDatabase();
-            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id);
-            db.Enrollments.Enroll(db.Ben.Id, db.Business.Id, db.Julien.Id);
+            db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
+            db.Enrollments.Enroll(db.Ben.Id, db.Business.Id, db.Julien.Id, db.Lessons(db.Julien.Id));
 
             var metrics = db.Admin.GetAdminHomeMetrics();
 

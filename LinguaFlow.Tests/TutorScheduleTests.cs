@@ -75,11 +75,13 @@ namespace LinguaFlow.Tests
         {
             using var db = new TestDatabase();
 
+            var before = db.Schedules.GetBlocks(db.Claire.Id).Count;
+
             var result = db.Schedules.Replace(db.Claire.Id, new[] { new BlockInput(DayOfWeek.Monday, start, end) });
 
             Assert.Equal(ScheduleOutcome.Invalid, result.Outcome);
             Assert.Contains("hour or the half hour", Assert.Single(result.Errors));
-            Assert.Empty(db.Schedules.GetBlocks(db.Claire.Id));
+            Assert.Equal(before, db.Schedules.GetBlocks(db.Claire.Id).Count);
         }
 
         [Fact]
@@ -190,6 +192,8 @@ namespace LinguaFlow.Tests
         {
             using var db = new TestDatabase();
 
+            var before = db.Schedules.GetBlocks(db.Claire.Id).Count;
+
             var result = db.Schedules.Replace(db.Claire.Id, new[]
             {
                 Block(DayOfWeek.Monday, 14, 10),
@@ -198,7 +202,7 @@ namespace LinguaFlow.Tests
             });
 
             Assert.Equal(2, result.Errors.Count);
-            Assert.Empty(db.Schedules.GetBlocks(db.Claire.Id));
+            Assert.Equal(before, db.Schedules.GetBlocks(db.Claire.Id).Count);
         }
 
         [Fact]

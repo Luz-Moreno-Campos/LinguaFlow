@@ -17,7 +17,7 @@ namespace LinguaFlow.Tests
 
         private static Enrollment NewEnrollment(TestDatabase db)
         {
-            return db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            return db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
         }
 
         // ----- service level -----
@@ -90,7 +90,7 @@ namespace LinguaFlow.Tests
         {
             using var db = new TestDatabase();
             var first = NewEnrollment(db);
-            db.Enrollments.Enroll(db.Ben.Id, db.Travel.Id, db.Claire.Id);
+            db.Enrollments.Enroll(db.Ben.Id, db.Travel.Id, db.Claire.Id, db.Lessons(db.Claire.Id));
 
             var before = db.Admin.GetAdminHomeMetrics();
             db.Payments.MarkAsPaid(first.Payment.Id, "E-transfer");
@@ -153,11 +153,7 @@ namespace LinguaFlow.Tests
                 courseId = (await context.Courses.OrderBy(c => c.Id).FirstAsync()).Id;
             });
 
-            await student.PostFormAsync("/Enrollment/Enroll", new Dictionary<string, string>
-            {
-                ["tutorId"] = tutorId.ToString(),
-                ["courseId"] = courseId.ToString()
-            }, await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
+            await student.PostFormAsync("/Enrollment/Enroll", await app.EnrollFormAsync(tutorId, courseId), await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
 
             await app.WithServicesAsync(async services =>
             {

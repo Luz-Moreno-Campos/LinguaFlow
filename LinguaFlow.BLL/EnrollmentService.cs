@@ -14,15 +14,18 @@ namespace LinguaFlow.BLL
         private readonly EnrollmentRepository _enrollmentRepo;
         private readonly CourseRepository _courseRepo;
         private readonly TutorRepository _tutorRepo;
+        private readonly LessonBookingService _booking;
 
         public EnrollmentService(
             EnrollmentRepository enrollmentRepo,
             CourseRepository courseRepo,
-            TutorRepository tutorRepo)
+            TutorRepository tutorRepo,
+            LessonBookingService booking)
         {
             _enrollmentRepo = enrollmentRepo;
             _courseRepo = courseRepo;
             _tutorRepo = tutorRepo;
+            _booking = booking;
         }
 
         public List<Enrollment> GetAll()
@@ -46,11 +49,13 @@ namespace LinguaFlow.BLL
         }
 
         /// <summary>
-        /// Enrolls a student in a course with a tutor. Creates the pending payment and the
-        /// tutor fee together with the enrollment.
+        /// Enrolls a student in a course with a tutor, with the weekly lessons they picked from the tutor's
+        /// schedule. Creates the pending payment and the tutor fee together with the enrollment.
         /// </summary>
-        public EnrollResult Enroll(int studentId, int courseId, int tutorId)
+        public EnrollResult Enroll(int studentId, int courseId, int tutorId, IEnumerable<LessonInput> lessons)
         {
+            var picked = lessons.ToList();
+
             var course = _courseRepo.GetById(courseId);
 
             if (course == null)
@@ -94,12 +99,31 @@ namespace LinguaFlow.BLL
                     FeeAmount = Math.Round(course.HourlyRate * TutorFeeRate, 2),
                     Status = "Pending",
                     CreatedAt = now
-                }
+                },
+                Lessons = picked
+                    .Select(l => new EnrollmentLesson { Day = l.Day, StartMinute = l.StartMinute, DurationMinutes = l.DurationMinutes })
+                    .ToList()
             };
 
             try
             {
-                _enrollmentRepo.CreateEnrollment(enrollment);
+                // Checking that the times are free and saving happen in one transaction.
+                var lessonErrors = _enrollmentRepo.InSerializableTransaction(() =>
+                {
+                    var errors = _booking.Check(tutorId, picked);
+
+                    if (errors.Count == 0)
+                    {
+                        _enrollmentRepo.CreateEnrollment(enrollment);
+                    }
+
+                    return errors;
+                });
+
+                if (lessonErrors.Count > 0)
+                {
+                    return EnrollResult.InvalidLessons(lessonErrors);
+                }
             }
             catch (DbUpdateException) when (_enrollmentRepo.Exists(studentId, courseId, tutorId))
             {

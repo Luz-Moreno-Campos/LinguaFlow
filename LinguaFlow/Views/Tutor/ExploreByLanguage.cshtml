@@ -81,14 +81,14 @@
                         <partial name="_ScheduleView" model="tutor.AvailabilitySlots" />
                     </div>
 
-                    <form asp-controller="Enrollment" asp-action="Enroll" method="post">
+                    <form asp-controller="Enrollment" asp-action="Lessons" method="get">
                         <input type="hidden" name="tutorId" value="@tutor.Id" />
                         <input type="hidden" name="courseId" class="selectedCourseId" value="" />
 
                         @if (User.Identity != null && User.Identity.IsAuthenticated)
                         {
                             <button type="submit" class="btn btn-primary w-100 mt-2">
-                                Enroll
+                                Choose lesson times
                             </button>
                         }
                         else

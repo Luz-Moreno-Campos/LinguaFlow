@@ -24,6 +24,8 @@ namespace LinguaFlow.Tests
 
         public TutorScheduleService Schedules { get; }
 
+        public LessonBookingService Booking { get; }
+
         public AdminService Admin { get; }
 
         public PaymentService Payments { get; }
@@ -63,10 +65,12 @@ namespace LinguaFlow.Tests
             var studentRepository = new StudentRepository(Context);
             var enrollmentRepository = new EnrollmentRepository(Context);
 
-            Enrollments = new EnrollmentService(enrollmentRepository, courseRepository, tutorRepository);
+            var availabilityRepository = new TutorAvailabilityRepository(Context);
+            Booking = new LessonBookingService(availabilityRepository, enrollmentRepository);
+            Enrollments = new EnrollmentService(enrollmentRepository, courseRepository, tutorRepository, Booking);
             Students = new StudentService(studentRepository);
             Tutors = new TutorService(tutorRepository);
-            Schedules = new TutorScheduleService(new TutorAvailabilityRepository(Context), tutorRepository);
+            Schedules = new TutorScheduleService(availabilityRepository, tutorRepository);
             Payments = new PaymentService(new PaymentRepository(Context));
             TutorFees = new TutorFeeService(new TutorFeeRepository(Context));
             Admin = new AdminService(
@@ -98,6 +102,24 @@ namespace LinguaFlow.Tests
             Context.AddRange(French, Spanish, Business, Travel, Ana, Ben, Claire, Julien);
             Context.SaveChanges();
             Context.ChangeTracker.Clear();
+
+            // Both tutors teach Monday to Friday, 9 am to 5 pm, so every test has free hours to book.
+            foreach (var tutor in new[] { Claire, Julien })
+            {
+                Schedules.Replace(tutor.Id, new[]
+                {
+                    DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday
+                }.Select(day => new BlockInput(day, 540, 1020)));
+            }
+
+            Context.ChangeTracker.Clear();
+        }
+
+        /// <summary>One 1-hour lesson at the first free time of the tutor, so tests can enroll many students with one tutor.</summary>
+        public List<LessonInput> Lessons(int tutorId)
+        {
+            var first = Booking.GetFreeIntervals(tutorId).First();
+            return new List<LessonInput> { new(first.Day, first.StartMinute, 60) };
         }
 
         public void Dispose()

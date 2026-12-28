@@ -32,7 +32,7 @@ The solution is divided into four main projects:
 
 ### 🎓 Student Role
 * **Courses:** each course has a description, a minimum of 1 hour a week, lessons of 1, 1.5 or 2 hours, and a price per hour (the sample prices are invented). Students are charged by the hour, once per calendar month, for the lessons scheduled in that month. A note tells students they can take as many hours a week as they like, depending on their goals.
-* **Course Enrollment:** Select a desired language, choose a course,  view available tutors along with their profiles and availability, and request enrollment with a single click.
+* **Course Enrollment:** Select a desired language, choose a course,  view available tutors along with their profiles and weekly schedules, then pick the weekly lessons from the tutor's free times (a start time on the hour or half hour, and a length of 1, 1.5 or 2 hours) and request the enrollment. Times another student already booked are not offered, and a cancelled enrollment frees its times.
 * **Enrollment Workflow:**
   1. The student requests an enrollment. They receive an email with the payment details: the course price, GST (5%), retail sales tax (7%), the total, the bank details for an e-transfer or bank transfer, and a reference code (for example `LF-00012`).
   2. The student pays and replies to that email with the receipt. If card payments are set up (see below), they can instead click **Pay by card** in `My Courses`.
@@ -87,7 +87,7 @@ The domain model consists of **7 core entities** managed via EF Core Code-First 
 * **`Payment`:** Auto-generated upon enrollment. Stores the course price, GST, retail sales tax, the total, the status, the method and the date paid.
 * **`TutorFee`:** Auto-generated upon enrollment: 60% of the course price before tax.
 
-Two supporting entities complete the model: `EnrollmentStatusChange` (the log of manual status changes) and `TutorAvailability` (one block of a tutor's weekly schedule: a weekday, a start and an end time, in Winnipeg time, in 30-minute steps; each block is at least 1 hour long and blocks of the same day cannot overlap).
+Supporting entities complete the model: `EnrollmentLesson` (one weekly lesson of an enrollment: a weekday, a start time and a length of 60, 90 or 120 minutes), `EnrollmentStatusChange` (the log of manual status changes) and `TutorAvailability` (one block of a tutor's weekly schedule: a weekday, a start and an end time, in Winnipeg time, in 30-minute steps; each block is at least 1 hour long and blocks of the same day cannot overlap).
 
 *(Note: Admin is implemented strictly as a role with dedicated Controllers, Services, and Views, rather than a standalone domain entity).*
 
@@ -144,6 +144,7 @@ The tests run the real repositories, services and the whole web application agai
 * **Enrollment rules:** creating the pending payment and tutor fee, duplicate and unknown course/tutor, enrolling again after cancelling, students cancelling only their own enrollments, valid statuses only.
 * **Payments:** the tax breakdown and rounding, marking payments and tutor fees as paid, the admin confirming the enrollment, the dashboard totals, and students being unable to use the admin payment pages.
 * **Status overrides:** the reason is required and each change is logged.
+* **Lessons:** the lengths and start times allowed, lessons that must fit inside the tutor's schedule, times already booked (also by an enrollment still waiting for payment) being refused, a cancelled enrollment freeing its times, every problem reported at once with nothing created, and the lesson page.
 * **Weekly schedules:** the rules (30-minute steps, at least 1 hour, no overlaps, touching blocks joined), a wrong block leaving the old schedule untouched, the admin and tutor forms, and the schedule shown on the tutor pages.
 * **Emails:** the confirmation email and link, the payment and confirmation emails, and the development file delivery.
 * **Card payments:** the Stripe signature check (using signatures built the way Stripe builds them), wrong amount or currency refused, a repeated notification doing nothing. The tests never call Stripe.

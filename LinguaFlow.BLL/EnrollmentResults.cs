@@ -7,7 +7,10 @@ namespace LinguaFlow.BLL
         None,
         CourseNotFound,
         TutorNotFound,
-        AlreadyEnrolled
+        AlreadyEnrolled,
+
+        /// <summary>The lessons the student picked cannot be booked; see EnrollResult.LessonErrors.</summary>
+        InvalidLessons
     }
 
     public class EnrollResult
@@ -15,6 +18,9 @@ namespace LinguaFlow.BLL
         public Enrollment? Enrollment { get; private init; }
 
         public EnrollmentError Error { get; private init; }
+
+        /// <summary>What is wrong with the picked lessons (only when Error is InvalidLessons).</summary>
+        public IReadOnlyList<string> LessonErrors { get; private init; } = Array.Empty<string>();
 
         public bool Succeeded => Error == EnrollmentError.None;
 
@@ -26,6 +32,11 @@ namespace LinguaFlow.BLL
         public static EnrollResult Failure(EnrollmentError error)
         {
             return new EnrollResult { Error = error };
+        }
+
+        public static EnrollResult InvalidLessons(IReadOnlyList<string> errors)
+        {
+            return new EnrollResult { Error = EnrollmentError.InvalidLessons, LessonErrors = errors };
         }
     }
 

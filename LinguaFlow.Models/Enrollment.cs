@@ -28,6 +28,9 @@ namespace LinguaFlow.Models
         public Payment Payment { get; set; }
         public TutorFee TutorFee { get; set; }
 
+        /// <summary>The weekly lessons the student picked from the tutor's schedule.</summary>
+        public ICollection<EnrollmentLesson> Lessons { get; set; } = new List<EnrollmentLesson>();
+
         public ICollection<EnrollmentStatusChange> StatusChanges { get; set; } = new List<EnrollmentStatusChange>();
 
     }

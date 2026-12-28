@@ -67,6 +67,27 @@ namespace LinguaFlow.Tests
             await action(scope.ServiceProvider);
         }
 
+        /// <summary>The fields the enroll form sends: the tutor, the course and one 1-hour lesson at the tutor's first free time.</summary>
+        public async Task<Dictionary<string, string>> EnrollFormAsync(int tutorId, int courseId)
+        {
+            var fields = new Dictionary<string, string>
+            {
+                ["tutorId"] = tutorId.ToString(),
+                ["courseId"] = courseId.ToString()
+            };
+
+            await WithServicesAsync(services =>
+            {
+                var free = services.GetRequiredService<LessonBookingService>().GetFreeIntervals(tutorId).First();
+                fields["lessons[0].Day"] = ((int)free.Day).ToString();
+                fields["lessons[0].StartMinute"] = free.StartMinute.ToString();
+                fields["lessons[0].DurationMinutes"] = "60";
+                return Task.CompletedTask;
+            });
+
+            return fields;
+        }
+
         /// <summary>Creates a confirmed student account and student profile.</summary>
         public async Task CreateStudentAsync(string email, string password, string firstName = "Test", string lastName = "Student")
         {

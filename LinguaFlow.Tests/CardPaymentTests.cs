@@ -89,7 +89,7 @@ namespace LinguaFlow.Tests
         public void RecordCardPayment_WrongAmountOrCurrency_ChangesNothing()
         {
             using var db = new TestDatabase();
-            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
 
             Assert.Equal(MarkPaidOutcome.AmountMismatch, db.Payments.RecordCardPayment(enrollment.Payment.Id, 20000, "cad"));
             Assert.Equal(MarkPaidOutcome.AmountMismatch, db.Payments.RecordCardPayment(enrollment.Payment.Id, 22400, "usd"));
@@ -100,7 +100,7 @@ namespace LinguaFlow.Tests
         public void RecordCardPayment_RightAmount_MarksItPaidByCardAndConfirms_AndARepeatDoesNothing()
         {
             using var db = new TestDatabase();
-            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id).Enrollment!;
+            var enrollment = db.Enrollments.Enroll(db.Ana.Id, db.Business.Id, db.Claire.Id, db.Lessons(db.Claire.Id)).Enrollment!;
 
             Assert.Equal(MarkPaidOutcome.Updated, db.Payments.RecordCardPayment(enrollment.Payment.Id, 22400, "CAD"));
             Assert.Equal(MarkPaidOutcome.AlreadyPaid, db.Payments.RecordCardPayment(enrollment.Payment.Id, 22400, "cad"));
@@ -127,11 +127,7 @@ namespace LinguaFlow.Tests
                 tutorId = tutor.Id;
                 courseId = (await context.Courses.OrderBy(c => c.Id).FirstAsync()).Id;
             });
-            await student.PostFormAsync("/Enrollment/Enroll", new Dictionary<string, string>
-            {
-                ["tutorId"] = tutorId.ToString(),
-                ["courseId"] = courseId.ToString()
-            }, await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
+            await student.PostFormAsync("/Enrollment/Enroll", await app.EnrollFormAsync(tutorId, courseId), await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
             await app.WithServicesAsync(async services =>
             {
                 var context = services.GetRequiredService<LinguaFlowContext>();

@@ -13,14 +13,17 @@ namespace LinguaFlowUI.Controllers
         private readonly StudentService _studentService;
         private readonly TutorService _tutorService;
         private readonly NotificationService _notifications;
+        private readonly LessonBookingService _booking;
 
         public EnrollmentController(
             EnrollmentService enrollmentService,
             CourseService courseService,
             StudentService studentService,
             TutorService tutorService,
-            NotificationService notifications)
+            NotificationService notifications,
+            LessonBookingService booking)
         {
+            _booking = booking;
             _notifications = notifications;
             _enrollmentService = enrollmentService;
             _courseService = courseService;
@@ -79,9 +82,33 @@ namespace LinguaFlowUI.Controllers
             return View(vm);
         }
 
+        /// <summary>The page where the student picks their weekly lessons from the tutor's free times.</summary>
+        [Authorize(Roles = "Student")]
+        [HttpGet]
+        public IActionResult Lessons(int tutorId, int courseId)
+        {
+            var tutor = _tutorService.GetById(tutorId);
+
+            if (tutor == null)
+                return NotFound();
+
+            if (courseId <= 0)
+            {
+                TempData["CourseError"] = "Please select a course before enrolling with a tutor.";
+                return RedirectToAction("ByLanguage", "Tutor", new { id = tutor.LanguageId });
+            }
+
+            var course = _courseService.GetById(courseId);
+
+            if (course == null)
+                return NotFound();
+
+            return View(BuildLessonsPage(tutor, course, new List<LessonInputRow>(), new List<string>()));
+        }
+
         [Authorize(Roles = "Student")]
         [HttpPost]
-        public async Task<IActionResult> Enroll(int tutorId, int courseId)
+        public async Task<IActionResult> Enroll(int tutorId, int courseId, List<LessonInputRow> lessons)
         {
             var tutor = _tutorService.GetById(tutorId);
 
@@ -102,7 +129,28 @@ namespace LinguaFlowUI.Controllers
             if (student == null)
                 return Unauthorized();
 
-            var result = _enrollmentService.Enroll(student.Id, courseId, tutorId);
+            var inputs = new List<LessonInput>();
+            var incomplete = false;
+
+            foreach (var row in lessons ?? new List<LessonInputRow>())
+            {
+                if (row.Day == null && row.StartMinute == null && row.DurationMinutes == null)
+                {
+                    continue;
+                }
+
+                if (row.Day == null || row.StartMinute == null || row.DurationMinutes == null)
+                {
+                    incomplete = true;
+                    continue;
+                }
+
+                inputs.Add(new LessonInput(row.Day.Value, row.StartMinute.Value, row.DurationMinutes.Value));
+            }
+
+            var result = incomplete
+                ? EnrollResult.InvalidLessons(new[] { "Fill in the day, the start time and the length of every lesson, or clear the row." })
+                : _enrollmentService.Enroll(student.Id, courseId, tutorId, inputs);
 
             switch (result.Error)
             {
@@ -114,9 +162,30 @@ namespace LinguaFlowUI.Controllers
                     TempData["EnrolmentError"] = "You are already enrolled in this course.";
                     return tutorsPage;
 
+                case EnrollmentError.InvalidLessons:
+                    var course = _courseService.GetById(courseId);
+                    return course == null
+                        ? NotFound()
+                        : View("Lessons", BuildLessonsPage(tutor, course, lessons ?? new List<LessonInputRow>(), result.LessonErrors.ToList()));
+
                 default:
                     return NotFound();
             }
+        }
+
+        private ChooseLessonsViewModel BuildLessonsPage(Tutor tutor, Course course, List<LessonInputRow> rows, List<string> errors)
+        {
+            return new ChooseLessonsViewModel
+            {
+                TutorId = tutor.Id,
+                TutorName = $"{tutor.FirstName} {tutor.LastName}",
+                CourseId = course.Id,
+                CourseTitle = course.Title,
+                HourlyRate = course.HourlyRate,
+                FreeTimes = _booking.GetFreeIntervals(tutor.Id),
+                Lessons = rows,
+                Errors = errors
+            };
         }
 
         [Authorize(Roles = "Student")]

@@ -271,11 +271,7 @@ namespace LinguaFlow.Tests
             await browser.LogInAsync(StudentEmail, StudentPassword);
             var token = await browser.GetTokenAsync($"/Tutor/ByLanguage/{languageId}");
 
-            var response = await browser.PostFormAsync("/Enrollment/Enroll", new Dictionary<string, string>
-            {
-                ["tutorId"] = tutorId.ToString(),
-                ["courseId"] = courseId.ToString()
-            }, token);
+            var response = await browser.PostFormAsync("/Enrollment/Enroll", await app.EnrollFormAsync(tutorId, courseId), token);
 
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
             Assert.Contains("/Enrollment/Success", response.Headers.Location!.ToString());
@@ -294,11 +290,7 @@ namespace LinguaFlow.Tests
             var (languageId, tutorId, courseId) = await FirstFrenchChoiceAsync(app);
             var browser = app.NewBrowser();
             await browser.LogInAsync(StudentEmail, StudentPassword);
-            var form = new Dictionary<string, string>
-            {
-                ["tutorId"] = tutorId.ToString(),
-                ["courseId"] = courseId.ToString()
-            };
+            var form = await app.EnrollFormAsync(tutorId, courseId);
 
             await browser.PostFormAsync("/Enrollment/Enroll", form, await browser.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
             var second = await browser.PostFormAsync("/Enrollment/Enroll", form, await browser.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
@@ -340,11 +332,7 @@ namespace LinguaFlow.Tests
 
             var maria = app.NewBrowser();
             await maria.LogInAsync(StudentEmail, StudentPassword);
-            await maria.PostFormAsync("/Enrollment/Enroll", new Dictionary<string, string>
-            {
-                ["tutorId"] = tutorId.ToString(),
-                ["courseId"] = courseId.ToString()
-            }, await maria.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
+            await maria.PostFormAsync("/Enrollment/Enroll", await app.EnrollFormAsync(tutorId, courseId), await maria.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
             var mariasEnrollmentId = (await EnrollmentsAsync(app)).Single().Id;
 
             var pedro = app.NewBrowser();
@@ -366,11 +354,7 @@ namespace LinguaFlow.Tests
             var (languageId, tutorId, courseId) = await FirstFrenchChoiceAsync(app);
             var student = app.NewBrowser();
             await student.LogInAsync(StudentEmail, StudentPassword);
-            await student.PostFormAsync("/Enrollment/Enroll", new Dictionary<string, string>
-            {
-                ["tutorId"] = tutorId.ToString(),
-                ["courseId"] = courseId.ToString()
-            }, await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
+            await student.PostFormAsync("/Enrollment/Enroll", await app.EnrollFormAsync(tutorId, courseId), await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
             var enrollmentId = (await EnrollmentsAsync(app)).Single().Id;
 
             var html = await (await student.GetAsync("/StudentPanel/MyCourses")).Content.ReadAsStringAsync();
@@ -381,7 +365,7 @@ namespace LinguaFlow.Tests
             Assert.Contains("Yes, cancel enrollment", html);
             Assert.Contains("Keep my enrollment", html);
             // The only form that cancels is the one inside the confirmation window, and it carries the antiforgery token.
-            Assert.Equal(1, Regex.Matches(html, "action=\"/StudentPanel/CancelEnrollment\"").Count);
+            Assert.Single(Regex.Matches(html, "action=\"/StudentPanel/CancelEnrollment\""));
             Assert.Contains("__RequestVerificationToken", html);
         }
 
@@ -393,11 +377,7 @@ namespace LinguaFlow.Tests
             var (languageId, tutorId, courseId) = await FirstFrenchChoiceAsync(app);
             var student = app.NewBrowser();
             await student.LogInAsync(StudentEmail, StudentPassword);
-            await student.PostFormAsync("/Enrollment/Enroll", new Dictionary<string, string>
-            {
-                ["tutorId"] = tutorId.ToString(),
-                ["courseId"] = courseId.ToString()
-            }, await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
+            await student.PostFormAsync("/Enrollment/Enroll", await app.EnrollFormAsync(tutorId, courseId), await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
             var studentId = await StudentIdAsync(app, StudentEmail);
 
             var admin = app.NewBrowser();
@@ -421,11 +401,7 @@ namespace LinguaFlow.Tests
             var (languageId, tutorId, courseId) = await FirstFrenchChoiceAsync(app);
             var student = app.NewBrowser();
             await student.LogInAsync(StudentEmail, StudentPassword);
-            await student.PostFormAsync("/Enrollment/Enroll", new Dictionary<string, string>
-            {
-                ["tutorId"] = tutorId.ToString(),
-                ["courseId"] = courseId.ToString()
-            }, await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
+            await student.PostFormAsync("/Enrollment/Enroll", await app.EnrollFormAsync(tutorId, courseId), await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
             var enrollmentId = (await EnrollmentsAsync(app)).Single().Id;
 
             var admin = app.NewBrowser();
@@ -448,11 +424,7 @@ namespace LinguaFlow.Tests
             var (languageId, tutorId, courseId) = await FirstFrenchChoiceAsync(app);
             var student = app.NewBrowser();
             await student.LogInAsync(StudentEmail, StudentPassword);
-            await student.PostFormAsync("/Enrollment/Enroll", new Dictionary<string, string>
-            {
-                ["tutorId"] = tutorId.ToString(),
-                ["courseId"] = courseId.ToString()
-            }, await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
+            await student.PostFormAsync("/Enrollment/Enroll", await app.EnrollFormAsync(tutorId, courseId), await student.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
             var enrollmentId = (await EnrollmentsAsync(app)).Single().Id;
             var admin = app.NewBrowser();
             await admin.LogInAsync("admin@linguaflow.com", "AdminPassword123!");

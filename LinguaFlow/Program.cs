@@ -59,6 +59,7 @@ namespace LinguaFlowUI
             builder.Services.AddScoped<StudentService>();
 
             builder.Services.AddScoped<EnrollmentRepository>();
+            builder.Services.AddScoped<LessonBookingService>();
             builder.Services.AddScoped<EnrollmentService>();
 
             builder.Services.AddScoped<TutorFeeRepository>();

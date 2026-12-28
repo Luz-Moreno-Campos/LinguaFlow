@@ -65,11 +65,7 @@ namespace LinguaFlow.Tests
             var browser = app.NewBrowser();
             await browser.LogInAsync(email, password);
 
-            var response = await browser.PostFormAsync("/Enrollment/Enroll", new Dictionary<string, string>
-            {
-                ["tutorId"] = tutorId.ToString(),
-                ["courseId"] = courseId.ToString()
-            }, await browser.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
+            var response = await browser.PostFormAsync("/Enrollment/Enroll", await app.EnrollFormAsync(tutorId, courseId), await browser.GetTokenAsync($"/Tutor/ByLanguage/{languageId}"));
 
             Assert.True(
                 response.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.OK,

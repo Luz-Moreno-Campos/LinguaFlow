@@ -1,0 +1,134 @@
+@using LinguaFlow.Models
+@using LinguaFlow.Models.ViewModels
+@model ChooseLessonsViewModel
+
+@{
+    ViewData["Title"] = "Choose your lesson times";
+
+    // Rows to show: the ones the student already filled in (after a problem), plus two empty rows.
+    var filled = Model.Lessons
+        .Where(l => l.Day != null || l.StartMinute != null || l.DurationMinutes != null)
+        .ToList();
+    var rows = filled.Concat(new[] { new LessonInputRow(), new LessonInputRow() }).ToList();
+
+    // Days that still have free time (and any day the student already picked, so their choice stays visible).
+    var days = WeeklySchedule.DaysMondayFirst
+        .Where(d => Model.FreeTimes.Any(f => f.Day == d) || filled.Any(f => f.Day == d))
+        .ToList();
+
+    var freeAsBlocks = Model.FreeTimes
+        .Select(f => new TutorAvailability { Day = f.Day, StartMinute = f.StartMinute, EndMinute = f.EndMinute })
+        .ToList();
+
+    // Free times for the page script: day number -> [[start, end], ...]
+    var freeData = Model.FreeTimes
+        .GroupBy(f => (int)f.Day)
+        .ToDictionary(g => g.Key.ToString(), g => g.Select(f => new[] { f.StartMinute, f.EndMinute }).ToList());
+
+    async Task RenderRow(string index, LessonInputRow? row)
+    {
+        <tr>
+            <td>
+                <select name="lessons[@index].Day" class="form-select form-select-sm js-lesson-day" aria-label="Day">
+                    <option value="">Day</option>
+                    @foreach (var day in days)
+                    {
+                        <option value="@((int)day)" selected="@(row?.Day == day)">@day</option>
+                    }
+                </select>
+            </td>
+            <td>
+                <select name="lessons[@index].StartMinute" class="form-select form-select-sm js-lesson-start" aria-label="Start time">
+                    <option value="">Start</option>
+                    @for (var minute = 0; minute < WeeklySchedule.MinutesPerDay; minute += WeeklySchedule.StepMinutes)
+                    {
+                        <option value="@minute" selected="@(row?.StartMinute == minute)">@WeeklySchedule.FormatTime(minute)</option>
+                    }
+                </select>
+            </td>
+            <td>
+                <select name="lessons[@index].DurationMinutes" class="form-select form-select-sm js-lesson-length" aria-label="Length">
+                    <option value="">Length</option>
+                    @foreach (var minutes in WeeklySchedule.LessonDurations)
+                    {
+                        <option value="@minutes" selected="@(row?.DurationMinutes == minutes)">@WeeklySchedule.FormatDuration(minutes)</option>
+                    }
+                </select>
+            </td>
+            <td class="text-end">
+                <button type="button" class="btn btn-outline-danger btn-sm js-remove-lesson" aria-label="Remove this lesson">Remove</button>
+            </td>
+        </tr>
+    }
+}
+
+<div class="container py-4" style="max-width: 760px;">
+
+    <h2 class="fw-bold mb-1">Choose your lesson times</h2>
+    <p class="text-muted mb-4">
+        @Model.CourseTitle with @Model.TutorName, $@Model.HourlyRate.ToString("N2") per hour (taxes are added at payment).
+    </p>
+
+    <div class="card p-3 mb-4">
+        <p class="mb-2">
+            The minimum is @CourseTerms.MinimumPerWeek. Each lesson lasts 1, 1.5 or 2 hours.
+            Add more lessons to take more hours a week. @WeeklySchedule.TimeZoneNote
+        </p>
+        <p class="mb-2"><strong>Free times with @Model.TutorName</strong></p>
+        <partial name="_ScheduleView" model="freeAsBlocks" />
+    </div>
+
+    @if (Model.Errors.Count > 0)
+    {
+        <div class="alert alert-danger" role="alert">
+            <ul class="mb-0 ps-3">
+                @foreach (var error in Model.Errors)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        </div>
+    }
+
+    @if (Model.FreeTimes.Count == 0)
+    {
+        <div class="alert alert-warning" role="alert">
+            @Model.TutorName has no free times right now. Please choose another tutor or come back later.
+        </div>
+    }
+    else
+    {
+        <form asp-controller="Enrollment" asp-action="Enroll" method="post" id="lessonForm">
+            <input type="hidden" name="tutorId" value="@Model.TutorId" />
+            <input type="hidden" name="courseId" value="@Model.CourseId" />
+
+            <div class="card p-3 mb-3" id="lessonPicker">
+                <table class="table table-sm align-middle mb-2">
+                    <thead>
+                        <tr><th>Day</th><th>Start</th><th>Length</th><th></th></tr>
+                    </thead>
+                    <tbody id="lessonRows">
+                        @for (var i = 0; i < rows.Count; i++)
+                        {
+                            await RenderRow(i.ToString(), rows[i]);
+                        }
+                    </tbody>
+                </table>
+
+                <div class="d-flex justify-content-between align-items-center">
+                    <button type="button" id="addLesson" class="btn btn-outline-primary btn-sm">Add another lesson</button>
+                    <span class="text-muted small" id="lessonSummary"></span>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg w-100">Request enrollment</button>
+        </form>
+
+        <template id="lessonRowTemplate">
+            @{ await RenderRow("__i__", null); }
+        </template>
+
+        <script type="application/json" id="freeTimes">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(freeData))</script>
+        <script src="~/js/lesson-picker.js" asp-append-version="true" defer></script>
+    }
+</div>

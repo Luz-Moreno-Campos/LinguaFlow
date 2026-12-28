@@ -27,6 +27,7 @@ namespace Linguaflow.DAL
         public DbSet<Payment> Payments { get; set; }
         public DbSet<EnrollmentStatusChange> EnrollmentStatusChanges { get; set; }
         public DbSet<TutorAvailability> TutorAvailabilities { get; set; }
+        public DbSet<EnrollmentLesson> EnrollmentLessons { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -89,6 +90,21 @@ namespace Linguaflow.DAL
                 entity.ToTable(table => table.HasCheckConstraint(
                     "CK_TutorAvailabilities_Minutes",
                     "[StartMinute] >= 0 AND [EndMinute] <= 1440 AND [StartMinute] < [EndMinute]"));
+            });
+
+            // The weekly lessons of an enrollment: deleted together with it, always 1, 1.5 or 2 hours inside one day.
+            modelBuilder.Entity<EnrollmentLesson>(entity =>
+            {
+                entity.HasOne(l => l.Enrollment)
+                    .WithMany(e => e.Lessons)
+                    .HasForeignKey(l => l.EnrollmentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.Ignore(l => l.EndMinute);
+
+                entity.ToTable(table => table.HasCheckConstraint(
+                    "CK_EnrollmentLessons_Time",
+                    "[DurationMinutes] IN (60, 90, 120) AND [StartMinute] >= 0 AND [StartMinute] + [DurationMinutes] <= 1440"));
             });
 
 
