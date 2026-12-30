@@ -37,6 +37,8 @@ namespace LinguaFlow.Tests
 
         public InvoiceService Invoices { get; }
 
+        public InvoiceExclusionService Exclusions { get; }
+
         public Language French { get; }
 
         public Language Spanish { get; }
@@ -80,6 +82,7 @@ namespace LinguaFlow.Tests
             var paymentRepository = new PaymentRepository(Context);
             Payments = new PaymentService(paymentRepository);
             Invoices = new InvoiceService(enrollmentRepository, paymentRepository, Clock);
+            Exclusions = new InvoiceExclusionService(new InvoiceExclusionRepository(Context), Clock);
             TutorFees = new TutorFeeService(new TutorFeeRepository(Context));
             Admin = new AdminService(
                 Payments,

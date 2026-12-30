@@ -156,6 +156,64 @@ namespace LinguaFlow.Tests
         }
 
         [Fact]
+        public async Task TheReasonForNotInvoicing_IsSaved_AndListedOnThePaymentsPageLater()
+        {
+            var (app, _, admin) = await ConfirmedStudentAsync();
+            using var _app = app;
+            var id = await EnrollmentIdAsync(app);
+
+            await PostRowsAsync(admin, "CreateInvoices", "2027-01", new Row(id, false, "2027-01", "2027-01", "On holiday in January"));
+            await admin.GetAsync("/Admin/Payments"); // shows the confirmation message once
+            var later = await (await admin.GetAsync("/Admin/Payments")).Content.ReadAsStringAsync();
+
+            await app.WithServicesAsync(async services =>
+            {
+                var saved = await services.GetRequiredService<LinguaFlowContext>().InvoiceExclusions.SingleAsync();
+                Assert.Equal(id, saved.EnrollmentId);
+                Assert.Equal(new DateOnly(2027, 1, 1), saved.Month);
+                Assert.Equal("On holiday in January", saved.Reason);
+            });
+            Assert.DoesNotContain("Not invoiced by choice", later);
+            Assert.Contains("<td>On holiday in January</td>", later);
+            Assert.Contains("<td>January 2027</td>", later);
+        }
+
+        [Fact]
+        public async Task TheReviewList_StartsUntickedWithTheSavedReason_ForThatMonthOnly()
+        {
+            var (app, _, admin) = await ConfirmedStudentAsync();
+            using var _app = app;
+            var id = await EnrollmentIdAsync(app);
+            await PostRowsAsync(admin, "CreateInvoices", "2027-01", new Row(id, false, "2027-01", "2027-01", "On holiday in January"));
+
+            var january = await (await admin.GetAsync("/Admin/ReviewInvoices?month=2027-01")).Content.ReadAsStringAsync();
+            var february = await (await admin.GetAsync("/Admin/ReviewInvoices?month=2027-02")).Content.ReadAsStringAsync();
+
+            Assert.DoesNotMatch("name=\"Rows\\[0\\]\\.Include\" value=\"true\" checked", january);
+            Assert.Contains("value=\"On holiday in January\"", january);
+            Assert.Matches("name=\"Rows\\[0\\]\\.Include\" value=\"true\" checked", february);
+            Assert.DoesNotContain("On holiday in January", february);
+        }
+
+        [Fact]
+        public async Task InvoicingAStudentWhoWasLeftOut_ForgetsTheSavedReason()
+        {
+            var (app, _, admin) = await ConfirmedStudentAsync();
+            using var _app = app;
+            var id = await EnrollmentIdAsync(app);
+            await PostRowsAsync(admin, "CreateInvoices", "2027-01", new Row(id, false, "2027-01", "2027-01", "On holiday in January"));
+
+            await PostRowsAsync(admin, "CreateInvoices", "2027-01", new Row(id, true, "2027-01", "2027-01"));
+
+            await app.WithServicesAsync(async services =>
+            {
+                var context = services.GetRequiredService<LinguaFlowContext>();
+                Assert.Equal(2, await context.Payments.CountAsync());
+                Assert.Empty(await context.InvoiceExclusions.ToListAsync());
+            });
+        }
+
+        [Fact]
         public async Task ACustomPeriod_CreatesOneInvoiceForSeveralMonths_AndTheStudentIsLeftOutOfTheMonthsInBetween()
         {
             var (app, _, admin) = await ConfirmedStudentAsync();

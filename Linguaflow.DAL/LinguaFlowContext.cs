@@ -28,6 +28,7 @@ namespace Linguaflow.DAL
         public DbSet<EnrollmentStatusChange> EnrollmentStatusChanges { get; set; }
         public DbSet<TutorAvailability> TutorAvailabilities { get; set; }
         public DbSet<EnrollmentLesson> EnrollmentLessons { get; set; }
+        public DbSet<InvoiceExclusion> InvoiceExclusions { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -295,6 +296,18 @@ namespace Linguaflow.DAL
                 .HasIndex(p => new { p.EnrollmentId, p.PeriodEnd })
                 .IsUnique()
                 .HasFilter("[PeriodEnd] IS NOT NULL");
+
+            // The months an enrollment is not invoiced, with the reason: one choice for each enrollment and month.
+            modelBuilder.Entity<InvoiceExclusion>(entity =>
+            {
+                entity.HasOne(x => x.Enrollment)
+                    .WithMany()
+                    .HasForeignKey(x => x.EnrollmentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.Property(x => x.Reason).HasMaxLength(200).IsRequired();
+                entity.HasIndex(x => new { x.EnrollmentId, x.Month }).IsUnique();
+            });
 
         }
     }

@@ -7,6 +7,18 @@ namespace LinguaFlow.Models.ViewModels
 
         /// <summary>The months the admin can create invoices for.</summary>
         public List<InvoiceMonthOption> InvoiceMonths { get; set; } = new();
+
+        /// <summary>The latest students the admin chose not to invoice, with the reason.</summary>
+        public List<ExclusionRowViewModel> Exclusions { get; set; } = new();
+    }
+
+    public class ExclusionRowViewModel
+    {
+        public string Month { get; set; } = string.Empty;
+        public string StudentName { get; set; } = string.Empty;
+        public string CourseTitle { get; set; } = string.Empty;
+        public string Reason { get; set; } = string.Empty;
+        public DateTime RecordedAt { get; set; }
     }
 
     /// <summary>The review list: one row for every confirmed enrollment, to tick, set the period of and invoice.</summary>

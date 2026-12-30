@@ -13,6 +13,7 @@ namespace LinguaFlowUI.Controllers
         private readonly TutorFeeService _tutorFeeService;
         private readonly NotificationService _notifications;
         private readonly InvoiceService _invoiceService;
+        private readonly InvoiceExclusionService _exclusions;
         private readonly TimeProvider _clock;
 
         public AdminController(
@@ -21,9 +22,11 @@ namespace LinguaFlowUI.Controllers
             TutorFeeService tutorFeeService,
             NotificationService notifications,
             InvoiceService invoiceService,
+            InvoiceExclusionService exclusions,
             TimeProvider clock)
         {
             _invoiceService = invoiceService;
+            _exclusions = exclusions;
             _clock = clock;
             _notifications = notifications;
             _adminService = adminService;
@@ -66,7 +69,15 @@ namespace LinguaFlowUI.Controllers
                     CreatedAt = f.CreatedAt,
                     PaidAt = f.PaidAt
                 }).ToList(),
-                InvoiceMonths = InvoiceMonthOptions()
+                InvoiceMonths = InvoiceMonthOptions(),
+                Exclusions = _exclusions.Recent().Select(x => new ExclusionRowViewModel
+                {
+                    Month = x.Month.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture),
+                    StudentName = x.Enrollment.Student.FirstName + " " + x.Enrollment.Student.LastName,
+                    CourseTitle = x.Enrollment.Course.Title,
+                    Reason = x.Reason,
+                    RecordedAt = x.CreatedAt
+                }).ToList()
             };
 
             return View(vm);
@@ -86,15 +97,19 @@ namespace LinguaFlowUI.Controllers
             }
 
             var requests = _invoiceService.DefaultRequests(int.Parse(month.AsSpan(0, 4)), int.Parse(month.AsSpan(5, 2)));
+
+            // A student the admin already left out of this month starts unticked, with the saved reason.
+            var saved = _exclusions.ReasonsForMonth(ParseMonth(month));
             var form = new InvoiceReviewForm
             {
                 Month = month,
                 Rows = requests.Select(r => new InvoiceRowForm
                 {
                     EnrollmentId = r.EnrollmentId,
-                    Include = true,
+                    Include = !saved.ContainsKey(r.EnrollmentId),
                     FromMonth = month,
-                    ToMonth = month
+                    ToMonth = month,
+                    Reason = saved.GetValueOrDefault(r.EnrollmentId)
                 }).ToList()
             };
 
@@ -118,7 +133,7 @@ namespace LinguaFlowUI.Controllers
 
         /// <summary>
         /// Creates the invoices of every ticked row and emails them to the students. A row that was unticked needs a
-        /// reason; the reasons appear in the confirmation message.
+        /// reason; the reasons appear in the confirmation message and are kept, so they can be read later.
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -146,6 +161,15 @@ namespace LinguaFlowUI.Controllers
                 TempData["ErrorMessage"] = "These invoices were just created by another request. Reload the page to see them.";
                 return RedirectToAction(nameof(Payments));
             }
+
+            // Keep the reasons of the students left out, and forget them for the students who are invoiced after all.
+            _exclusions.Record(review.Rows
+                .Where(r => r.Problem.Length == 0)
+                .Select(r => new ExclusionDecision(
+                    r.EnrollmentId,
+                    ParseMonth(r.FromMonth),
+                    ParseMonth(r.ToMonth),
+                    r.Include ? null : r.Reason)));
 
             foreach (var paymentId in run.PaymentIds)
             {

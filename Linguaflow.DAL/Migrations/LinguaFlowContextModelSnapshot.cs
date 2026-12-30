@@ -175,6 +175,36 @@ namespace Linguaflow.DAL.Migrations
                     b.ToTable("EnrollmentStatusChanges");
                 });
 
+            modelBuilder.Entity("LinguaFlow.Models.InvoiceExclusion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EnrollmentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnrollmentId", "Month")
+                        .IsUnique();
+
+                    b.ToTable("InvoiceExclusions");
+                });
+
             modelBuilder.Entity("LinguaFlow.Models.Language", b =>
                 {
                     b.Property<int>("Id")
@@ -663,6 +693,17 @@ namespace Linguaflow.DAL.Migrations
                 {
                     b.HasOne("LinguaFlow.Models.Enrollment", "Enrollment")
                         .WithMany("StatusChanges")
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Enrollment");
+                });
+
+            modelBuilder.Entity("LinguaFlow.Models.InvoiceExclusion", b =>
+                {
+                    b.HasOne("LinguaFlow.Models.Enrollment", "Enrollment")
+                        .WithMany()
                         .HasForeignKey("EnrollmentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

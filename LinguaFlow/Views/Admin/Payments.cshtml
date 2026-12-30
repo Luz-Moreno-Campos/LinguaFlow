@@ -27,6 +27,41 @@
         </form>
     </div>
 
+    <h4 class="mb-3">Students left out of the invoices</h4>
+    <div class="card shadow-sm p-3 mb-5">
+        @if (!Model.Exclusions.Any())
+        {
+            <p class="text-muted mb-0">No student has been left out of an invoice yet.</p>
+        }
+        else
+        {
+            <p class="mb-3">The reasons you wrote when you unticked a student. The next review of that month starts with the student unticked.</p>
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Month</th>
+                        <th>Student</th>
+                        <th>Course</th>
+                        <th>Reason</th>
+                        <th>Written on</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var x in Model.Exclusions)
+                    {
+                        <tr>
+                            <td>@x.Month</td>
+                            <td>@x.StudentName</td>
+                            <td>@x.CourseTitle</td>
+                            <td>@x.Reason</td>
+                            <td>@x.RecordedAt.ToString("yyyy-MM-dd")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+
     <h4 class="mb-3">Student payments</h4>
     <div class="card shadow-sm p-3 mb-5">
         @if (!Model.Payments.Any())
