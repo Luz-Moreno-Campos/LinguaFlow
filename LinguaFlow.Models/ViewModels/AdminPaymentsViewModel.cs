@@ -10,6 +10,14 @@ namespace LinguaFlow.Models.ViewModels
 
         /// <summary>The latest students the admin chose not to invoice, with the reason.</summary>
         public List<ExclusionRowViewModel> Exclusions { get; set; } = new();
+
+        public bool AutomaticEnabled { get; set; }
+
+        /// <summary>The day of the month the next month's invoices are created automatically.</summary>
+        public int AutomaticDay { get; set; }
+
+        /// <summary>What the last automatic run did, for example "February 2027 invoiced on 2027-01-20: 3 created"; empty before the first run.</summary>
+        public string AutomaticLastRun { get; set; } = string.Empty;
     }
 
     public class ExclusionRowViewModel

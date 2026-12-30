@@ -47,6 +47,12 @@ namespace LinguaFlow.Tests
                 services.AddSingleton(SentEmails);
                 services.AddSingleton<IEmailDelivery>(SentEmails);
 
+                // The hourly check is not started: tests call the automatic invoices themselves, at the time they choose.
+                foreach (var worker in services.Where(d => d.ImplementationType == typeof(LinguaFlowUI.AutomaticInvoiceWorker)).ToList())
+                {
+                    services.Remove(worker);
+                }
+
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(Clock);
 

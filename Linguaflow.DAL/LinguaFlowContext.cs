@@ -29,6 +29,8 @@ namespace Linguaflow.DAL
         public DbSet<TutorAvailability> TutorAvailabilities { get; set; }
         public DbSet<EnrollmentLesson> EnrollmentLessons { get; set; }
         public DbSet<InvoiceExclusion> InvoiceExclusions { get; set; }
+        public DbSet<InvoiceAutomationSettings> InvoiceAutomationSettings { get; set; }
+        public DbSet<AutomaticInvoiceRun> AutomaticInvoiceRuns { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -308,6 +310,11 @@ namespace Linguaflow.DAL
                 entity.Property(x => x.Reason).HasMaxLength(200).IsRequired();
                 entity.HasIndex(x => new { x.EnrollmentId, x.Month }).IsUnique();
             });
+
+            // A month is invoiced automatically once: it has at most one run.
+            modelBuilder.Entity<AutomaticInvoiceRun>()
+                .HasIndex(r => r.Month)
+                .IsUnique();
 
         }
     }

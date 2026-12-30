@@ -1,4 +1,5 @@
 using System.Net;
+using LinguaFlow.BLL;
 using LinguaFlow.Models;
 using Linguaflow.DAL;
 using Microsoft.EntityFrameworkCore;
@@ -293,6 +294,151 @@ namespace LinguaFlow.Tests
             await app.WithServicesAsync(async services =>
                 Assert.Equal(2, await services.GetRequiredService<LinguaFlowContext>().Payments.CountAsync()));
             Assert.Single(app.SentEmails.All, e => e.To == StudentEmail && e.Subject.StartsWith("Invoice for January 2027"));
+        }
+
+        private static async Task<AutomaticInvoiceOutcome> RunAutomaticAsync(WebApp app, bool? switchOn = null, int day = 20)
+        {
+            var outcome = AutomaticInvoiceOutcome.SwitchedOff;
+            await app.WithServicesAsync(async services =>
+            {
+                var automatic = services.GetRequiredService<AutomaticInvoiceService>();
+                if (switchOn != null) Assert.True(automatic.SaveSettings(switchOn.Value, day));
+                outcome = await automatic.RunIfDueAsync();
+            });
+            return outcome;
+        }
+
+        private static async Task<int> PaymentCountAsync(WebApp app)
+        {
+            var count = 0;
+            await app.WithServicesAsync(async services =>
+                count = await services.GetRequiredService<LinguaFlowContext>().Payments.CountAsync());
+            return count;
+        }
+
+        [Fact]
+        public async Task AutomaticInvoices_AreOffUntilTheAdminSwitchesThemOn()
+        {
+            var (app, _, admin) = await ConfirmedStudentAsync();
+            using var _app = app;
+
+            var outcome = await RunAutomaticAsync(app);
+            var html = await (await admin.GetAsync("/Admin/Payments")).Content.ReadAsStringAsync();
+
+            Assert.Equal(AutomaticInvoiceOutcome.SwitchedOff, outcome);
+            Assert.Equal(1, await PaymentCountAsync(app));
+            Assert.Contains("Status: off.", html);
+            Assert.Contains("It has not run yet.", html);
+            Assert.Matches("id=\"automaticDay\"[^>]*value=\"20\"", html);
+        }
+
+        [Fact]
+        public async Task AutomaticInvoices_WaitForTheChosenDay_InWinnipegTime()
+        {
+            var (app, _, _) = await ConfirmedStudentAsync();
+            using var _app = app;
+
+            // December 20 at 04:00 UTC is still December 19, 10 pm, in Winnipeg.
+            app.Clock.Set(new DateTimeOffset(2026, 12, 20, 4, 0, 0, TimeSpan.Zero));
+            var early = await RunAutomaticAsync(app, switchOn: true);
+            Assert.Equal(AutomaticInvoiceOutcome.NotDueYet, early);
+            Assert.Equal(1, await PaymentCountAsync(app));
+
+            // Three hours later it is December 20, 1 am, in Winnipeg.
+            app.Clock.Set(new DateTimeOffset(2026, 12, 20, 7, 0, 0, TimeSpan.Zero));
+            var onTheDay = await RunAutomaticAsync(app);
+            Assert.Equal(AutomaticInvoiceOutcome.Ran, onTheDay);
+            Assert.Equal(2, await PaymentCountAsync(app));
+        }
+
+        [Fact]
+        public async Task AutomaticInvoices_InvoiceTheNextMonthOnce_AndEmailTheStudent()
+        {
+            var (app, _, admin) = await ConfirmedStudentAsync();
+            using var _app = app;
+
+            var first = await RunAutomaticAsync(app, switchOn: true);
+            var second = await RunAutomaticAsync(app);
+            app.Clock.Set(new DateTimeOffset(2026, 12, 29, 18, 0, 0, TimeSpan.Zero));
+            var third = await RunAutomaticAsync(app);
+            var html = await (await admin.GetAsync("/Admin/Payments")).Content.ReadAsStringAsync();
+
+            Assert.Equal(AutomaticInvoiceOutcome.Ran, first);
+            Assert.Equal(AutomaticInvoiceOutcome.AlreadyDone, second);
+            Assert.Equal(AutomaticInvoiceOutcome.AlreadyDone, third);
+            await app.WithServicesAsync(async services =>
+            {
+                var context = services.GetRequiredService<LinguaFlowContext>();
+                var invoice = await context.Payments.AsNoTracking().OrderBy(p => p.Id).LastAsync();
+                Assert.Equal(new DateOnly(2027, 1, 31), invoice.PeriodEnd);
+                Assert.Equal(PaymentStatus.Pending, invoice.Status);
+                Assert.Equal(2, await context.Payments.CountAsync());
+                var run = await context.AutomaticInvoiceRuns.AsNoTracking().SingleAsync();
+                Assert.Equal(new DateOnly(2027, 1, 1), run.Month);
+                Assert.Equal((1, 0), (run.Created, run.LeftOut));
+            });
+            var email = Assert.Single(app.SentEmails.All, e => e.Subject.StartsWith("Invoice for"));
+            Assert.StartsWith("Invoice for January 2027", email.Subject);
+            Assert.Contains("January 2027 was invoiced on 2026-12-22: 1 created, 0 left out by your reasons, 0 skipped.", html);
+        }
+
+        [Fact]
+        public async Task AutomaticInvoices_LeaveOutTheStudentsTheAdminSavedAReasonFor()
+        {
+            var (app, _, admin) = await ConfirmedStudentAsync();
+            using var _app = app;
+            var id = await EnrollmentIdAsync(app);
+            await PostRowsAsync(admin, "CreateInvoices", "2027-01", new Row(id, false, "2027-01", "2027-01", "On holiday in January"));
+
+            var outcome = await RunAutomaticAsync(app, switchOn: true);
+
+            Assert.Equal(AutomaticInvoiceOutcome.Ran, outcome);
+            Assert.Equal(1, await PaymentCountAsync(app));
+            Assert.DoesNotContain(app.SentEmails.All, e => e.Subject.StartsWith("Invoice for"));
+            await app.WithServicesAsync(async services =>
+            {
+                var run = await services.GetRequiredService<LinguaFlowContext>().AutomaticInvoiceRuns.AsNoTracking().SingleAsync();
+                Assert.Equal((0, 1), (run.Created, run.LeftOut));
+            });
+        }
+
+        [Fact]
+        public async Task TheAdmin_SwitchesTheAutomaticInvoicesOnAndOff_AndChoosesTheDay()
+        {
+            var (app, _, admin) = await ConfirmedStudentAsync();
+            using var _app = app;
+            var token = await admin.GetTokenAsync("/Admin/Payments");
+
+            await admin.PostFormAsync("/Admin/SetAutomaticInvoices", new Dictionary<string, string> { ["enabled"] = "true", ["day"] = "25" }, token);
+            var on = await (await admin.GetAsync("/Admin/Payments")).Content.ReadAsStringAsync();
+            await admin.PostFormAsync("/Admin/SetAutomaticInvoices", new Dictionary<string, string> { ["enabled"] = "true", ["day"] = "29" }, token);
+            await admin.PostFormAsync("/Admin/SetAutomaticInvoices", new Dictionary<string, string> { ["enabled"] = "true", ["day"] = "0" }, token);
+
+            Assert.Contains("Automatic invoices are on: the next month is invoiced on day 25", on);
+            Assert.Contains("Status: on.", on);
+            await app.WithServicesAsync(async services =>
+            {
+                var settings = await services.GetRequiredService<LinguaFlowContext>().InvoiceAutomationSettings.AsNoTracking().SingleAsync();
+                Assert.Equal((true, 25), (settings.Enabled, settings.DayOfMonth));
+            });
+
+            await admin.PostFormAsync("/Admin/SetAutomaticInvoices", new Dictionary<string, string> { ["day"] = "25", ["enabled"] = "false" }, token);
+            await app.WithServicesAsync(async services =>
+                Assert.False((await services.GetRequiredService<LinguaFlowContext>().InvoiceAutomationSettings.AsNoTracking().SingleAsync()).Enabled));
+        }
+
+        [Fact]
+        public async Task OnlyTheAdmin_CanSwitchTheAutomaticInvoices()
+        {
+            var (app, student, _) = await ConfirmedStudentAsync();
+            using var _app = app;
+
+            var response = await student.PostFormAsync("/Admin/SetAutomaticInvoices",
+                new Dictionary<string, string> { ["enabled"] = "true", ["day"] = "20" },
+                await student.GetTokenAsync("/StudentPanel/MyCourses"));
+
+            Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal(AutomaticInvoiceOutcome.SwitchedOff, await RunAutomaticAsync(app));
         }
 
         [Fact]

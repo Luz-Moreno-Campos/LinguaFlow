@@ -71,6 +71,9 @@ namespace LinguaFlowUI
             builder.Services.AddScoped<InvoiceService>();
             builder.Services.AddScoped<InvoiceExclusionRepository>();
             builder.Services.AddScoped<InvoiceExclusionService>();
+            builder.Services.AddScoped<InvoiceAutomationRepository>();
+            builder.Services.AddScoped<AutomaticInvoiceService>();
+            builder.Services.AddHostedService<AutomaticInvoiceWorker>();
 
             builder.Services.AddSingleton(
                 builder.Configuration.GetSection("Payments").Get<PaymentInstructions>() ?? new PaymentInstructions());

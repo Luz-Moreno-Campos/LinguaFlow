@@ -37,6 +37,43 @@ namespace Linguaflow.DAL.Migrations
                     b.ToTable("CourseTutor");
                 });
 
+            modelBuilder.Entity("LinguaFlow.Models.AutomaticInvoiceRun", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AlreadyInvoiced")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Created")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LeftOut")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<int>("NoClasses")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NoLessons")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("RanAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Month")
+                        .IsUnique();
+
+                    b.ToTable("AutomaticInvoiceRuns");
+                });
+
             modelBuilder.Entity("LinguaFlow.Models.Course", b =>
                 {
                     b.Property<int>("Id")
@@ -173,6 +210,25 @@ namespace Linguaflow.DAL.Migrations
                     b.HasIndex("EnrollmentId");
 
                     b.ToTable("EnrollmentStatusChanges");
+                });
+
+            modelBuilder.Entity("LinguaFlow.Models.InvoiceAutomationSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DayOfMonth")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("InvoiceAutomationSettings");
                 });
 
             modelBuilder.Entity("LinguaFlow.Models.InvoiceExclusion", b =>

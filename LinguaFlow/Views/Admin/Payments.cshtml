@@ -27,6 +27,29 @@
         </form>
     </div>
 
+    <h4 class="mb-3">Automatic invoices</h4>
+    <div class="card shadow-sm p-3 mb-5">
+        <p class="mb-3">
+            When this is on, the application creates and emails the invoices of the next month by itself, on the day you choose
+            (Winnipeg time). It uses the same rules as the review list and leaves out the students you saved a reason for. A student
+            who enrolls after that day is not included: use the review list for them.
+        </p>
+        <form asp-action="SetAutomaticInvoices" method="post" class="d-flex flex-wrap gap-3 align-items-center mb-2">
+            <div class="form-check form-switch">
+                <input type="hidden" name="enabled" value="false" />
+                <input class="form-check-input" type="checkbox" role="switch" id="automaticEnabled" name="enabled" value="true" checked="@Model.AutomaticEnabled" />
+                <label class="form-check-label fw-semibold" for="automaticEnabled">Create the invoices automatically</label>
+            </div>
+            <label for="automaticDay" class="fw-semibold">on day</label>
+            <input type="number" id="automaticDay" name="day" class="form-control w-auto" min="1" max="28" value="@Model.AutomaticDay" style="width: 90px;" />
+            <button type="submit" class="btn btn-primary">Save</button>
+        </form>
+        <p class="small text-muted mb-0">
+            Status: @(Model.AutomaticEnabled ? "on" : "off").
+            @(Model.AutomaticLastRun.Length == 0 ? "It has not run yet." : "Last run: " + Model.AutomaticLastRun)
+        </p>
+    </div>
+
     <h4 class="mb-3">Students left out of the invoices</h4>
     <div class="card shadow-sm p-3 mb-5">
         @if (!Model.Exclusions.Any())

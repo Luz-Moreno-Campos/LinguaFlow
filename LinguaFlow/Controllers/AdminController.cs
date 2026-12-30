@@ -14,6 +14,7 @@ namespace LinguaFlowUI.Controllers
         private readonly NotificationService _notifications;
         private readonly InvoiceService _invoiceService;
         private readonly InvoiceExclusionService _exclusions;
+        private readonly AutomaticInvoiceService _automatic;
         private readonly TimeProvider _clock;
 
         public AdminController(
@@ -23,10 +24,12 @@ namespace LinguaFlowUI.Controllers
             NotificationService notifications,
             InvoiceService invoiceService,
             InvoiceExclusionService exclusions,
+            AutomaticInvoiceService automatic,
             TimeProvider clock)
         {
             _invoiceService = invoiceService;
             _exclusions = exclusions;
+            _automatic = automatic;
             _clock = clock;
             _notifications = notifications;
             _adminService = adminService;
@@ -42,8 +45,16 @@ namespace LinguaFlowUI.Controllers
 
         public IActionResult Payments()
         {
+            var automatic = _automatic.GetSettings();
+            var lastRun = _automatic.LastRun();
             var vm = new AdminPaymentsViewModel
             {
+                AutomaticEnabled = automatic.Enabled,
+                AutomaticDay = automatic.DayOfMonth,
+                AutomaticLastRun = lastRun == null
+                    ? string.Empty
+                    : $"{lastRun.Month.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)} was invoiced on {WinnipegTime.DateOf(new DateTimeOffset(DateTime.SpecifyKind(lastRun.RanAt, DateTimeKind.Utc))):yyyy-MM-dd}: "
+                        + $"{lastRun.Created} created, {lastRun.LeftOut} left out by your reasons, {lastRun.AlreadyInvoiced + lastRun.NoClasses + lastRun.NoLessons} skipped.",
                 Payments = _paymentService.GetAll().Select(p => new PaymentRowViewModel
                 {
                     Id = p.Id,
@@ -81,6 +92,25 @@ namespace LinguaFlowUI.Controllers
             };
 
             return View(vm);
+        }
+
+        /// <summary>Switches the automatic monthly invoices on or off and sets the day they are created.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult SetAutomaticInvoices(bool enabled, int day)
+        {
+            if (!_automatic.SaveSettings(enabled, day))
+            {
+                TempData["ErrorMessage"] = $"Choose a day from {AutomaticInvoiceService.FirstDay} to {AutomaticInvoiceService.LastDay}.";
+            }
+            else
+            {
+                TempData["SuccessMessage"] = enabled
+                    ? $"Automatic invoices are on: the next month is invoiced on day {day} of each month."
+                    : "Automatic invoices are off.";
+            }
+
+            return RedirectToAction(nameof(Payments));
         }
 
         /// <summary>
